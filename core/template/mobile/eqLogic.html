@@ -11,6 +11,8 @@
 		.hw-widget .hw-lbl-export, .hw-widget.hw-export .hw-lbl-import { display: none; }
 		.hw-widget.hw-export .hw-lbl-export { display: inline; }
 		.hw-widget.hw-export .hw-main-value { color: var(--al-success-color, #4caf50); }
+		.hw-widget.hw-import .hw-main-value { color: #f2b705; } /* même jaune que la courbe */
+		.hw-widget.hw-flowing .hw-main-value { color: #2196f3; } /* débit d'eau : même bleu que la courbe */
 		.hw-widget .hw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 		.hw-widget .hw-tile { border-radius: 6px; padding: 4px 8px; background: rgba(127,127,127,.12); min-width: 0; }
 		.hw-widget .hw-tile-label { font-size: 11px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -24,7 +26,6 @@
 		.hw-widget .hw-chart svg { display: block; width: 100%; height: 100%; }
 		.hw-widget .hw-chart ~ .hw-chart-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 10px; opacity: .65; white-space: nowrap; }
 		.hw-widget .hw-chart-legend b { font-weight: 600; }
-		.hw-widget.hw-has-chart .hw-main-value, .hw-widget.hw-has-chart .hw-main-label, .hw-widget.hw-has-chart .hw-elec { text-shadow: 0 0 6px var(--hw-bg, #fff), 0 0 3px var(--hw-bg, #fff), 0 0 1px var(--hw-bg, #fff); }
 		.hw-widget .hw-bar { height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin-top: 3px; overflow: hidden; }
 		.hw-widget .hw-bar > div { height: 100%; width: 0; background: var(--al-success-color, #4caf50); transition: width .4s; }
 		.hw-widget table.hw-phases { width: 100%; margin-top: 8px; font-size: 12px; border-collapse: collapse; }
@@ -139,13 +140,25 @@
 				}
 				var signed = el.getAttribute('data-hw_mode') == 'power';
 				var values = points.map(function(point) { return point[1]; });
-				var shown = points.filter(function(point) { return point[0] >= start; }).map(function(point) { return point[1]; });
+				// valeurs en vigueur pendant la fenêtre : celles reçues dedans, plus celle qui courait à son début
+				var shown = [], weighted = 0;
+				points.forEach(function(point, i) {
+					var next = (i + 1 < points.length) ? points[i + 1][0] : now;
+					var from = Math.max(point[0], start), to = Math.min(next, now);
+					if (to <= from && !(i == points.length - 1 && point[0] >= start)) return;
+					shown.push(point[1]);
+					weighted += point[1] * Math.max(0, to - from);
+				});
 				var min = Math.min.apply(null, values.concat([0])), max = Math.max.apply(null, values.concat([0]));
 				if (max == min) max = min + 1;
 				var W = 300, H = 40;
 				var x = function(t) { return Math.max(0, (t - start) * W / CHART_SPAN).toFixed(1); };
 				var y = function(v) { return (2 + (max - v) * (H - 4) / (max - min)).toFixed(1); };
-				var line = points.map(function(point, i) { return (i ? 'L' : 'M') + x(point[0]) + ' ' + y(point[1]); }).join(' ');
+				// en escalier : une valeur reste vraie jusqu'à la suivante (sinon une longue période stable suivie d'un
+				// changement dessinait une diagonale)
+				var line = points.map(function(point, i) {
+					return i ? 'L' + x(point[0]) + ' ' + y(points[i - 1][1]) + ' L' + x(point[0]) + ' ' + y(point[1]) : 'M' + x(point[0]) + ' ' + y(point[1]);
+				}).join(' ');
 				var zero = y(0);
 				var up = signed ? '#f2b705' : '#2196f3', down = signed ? 'var(--al-success-color, #43a047)' : up;
 				var id = el.hw_uid = el.hw_uid || ('hwc' + (++chartStore.uid));
@@ -163,7 +176,7 @@
 				if (stats && shown.length) {
 					var dec = parseInt(el.getAttribute('data-hw_dec')) || 0;
 					var unit = signed ? 'W' : 'L/min';
-					var avg = shown.reduce(function(a, v) { return a + v; }, 0) / shown.length;
+					var avg = weighted / CHART_SPAN; // moyenne dans le temps, pas par nombre de mesures
 					stats.innerHTML = 'min <b>' + format(Math.min.apply(null, shown), dec) + '</b> · moy <b>' + format(avg, dec) + '</b> · max <b>' + format(Math.max.apply(null, shown), dec) + '</b> ' + unit;
 				}
 			};
@@ -251,8 +264,13 @@
 						chartRecord(el.getAttribute('data-hw_cmd'), value);
 						chartDraw(el);
 						break;
+					case 'flow': // débit d'eau : en bleu quand l'eau coule
+						root.classList.toggle('hw-flowing', number > 0);
+						el.textContent = format(value, parseInt(el.getAttribute('data-hw_dec')) || 0);
+						break;
 					case 'power': // négatif = injection : valeur absolue, le libellé et la couleur changent
 						root.classList.toggle('hw-export', number < 0);
+						root.classList.toggle('hw-import', number > 0);
 						el.textContent = format(isNaN(number) ? value : Math.abs(number), 0);
 						break;
 					default:
@@ -277,10 +295,6 @@
 			var chartEl = root.querySelector('.hw-chart');
 			if (chartEl) {
 				root.classList.add('hw-has-chart');
-				// halo de la couleur du widget autour des valeurs posées sur le graphique
-				var rootStyle = window.getComputedStyle(root);
-				var bg = (rootStyle.backgroundColor || '').match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+%?))?/);
-				if (bg && !(bg[4] !== undefined && parseFloat(bg[4]) == 0)) root.style.setProperty('--hw-bg', 'rgb(' + bg[1] + ', ' + bg[2] + ', ' + bg[3] + ')');
 				chartSeed(chartEl);
 				chartDraw(chartEl);
 				chartHistory(chartEl);
