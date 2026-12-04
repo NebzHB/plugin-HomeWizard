@@ -1284,7 +1284,7 @@ class HomeWizard extends eqLogic {
 			$main = '<div class="hw-main-value">'.$span($power, $signed?'power':'number').' <small>W</small></div>';
 			$main .= '<div class="hw-main-label">'.($signed?'<span class="hw-lbl-import">'.__("Soutirage", __FILE__).'</span><span class="hw-lbl-export">'.__("Injection", __FILE__).'</span>':__("Puissance", __FILE__)).'</div>';
 		} elseif (is_object($water)) {
-			$main = '<div class="hw-main-value">'.$span($water, 'number', 1).' <small>L/min</small></div><div class="hw-main-label">'.__("Débit", __FILE__).'</div>';
+			$main = '<div class="hw-main-value">'.$span($water, 'flow', 1).' <small>L/min</small></div><div class="hw-main-label">'.__("Débit", __FILE__).'</div>';
 		} else {
 			$main = '<div class="hw-main-label">'.__("En attente de valeurs", __FILE__).'</div>';
 		}
