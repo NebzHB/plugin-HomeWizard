@@ -1373,6 +1373,7 @@ class HomeWizard extends eqLogic {
 
 		// phases (seulement s'il y en a plusieurs)
 		$phases = '';
+		$share = '';
 		if (is_object($find(['power_l2_w', 'active_power_l2_w']))) {
 			foreach([1, 2, 3] as $phase) {
 				$row = '';
@@ -1383,6 +1384,19 @@ class HomeWizard extends eqLogic {
 				$phases .= '<tr><td>L'.$phase.'</td>'.$row.'</tr>';
 			}
 			$phases = '<table class="hw-phases">'.$phases.'</table>';
+			// part de chaque phase dans le total (en valeur absolue) : jaune si elle soutire, vert si elle injecte
+			$segments = '';
+			$labels = '';
+			foreach([1, 2, 3] as $phase) {
+				$cmd = $find(['power_l'.$phase.'_w', 'active_power_l'.$phase.'_w']);
+				if (!is_object($cmd)) {
+					$segments = '';
+					break;
+				}
+				$segments .= '<div class="hw-share-seg hw-share-l'.$phase.'" data-hw_cmd="'.$cmd->getId().'" data-hw_kind="share" data-hw_value="'.$value($cmd).'"></div>';
+				$labels .= '<span>L'.$phase.' · <b></b></span>';
+			}
+			if ($segments != '') $share = '<div class="hw-share" title="'.__("Part de chaque phase dans la puissance totale", __FILE__).'"><div class="hw-share-bar">'.$segments.'</div><div class="hw-share-lbl">'.$labels.'</div></div>';
 		}
 		// grandeurs électriques sur une ligne : tension et courant en monophasé (en triphasé ils sont dans le tableau des phases),
 		// fréquence et facteur de puissance quand l'équipement les donne
@@ -1445,6 +1459,7 @@ class HomeWizard extends eqLogic {
 		if ($autoHeight) $replace['#height#'] = 'auto';
 		$replace['#hw_chart#'] = $chart;
 		$replace['#hw_chart_legend#'] = $chartLegend;
+		$replace['#hw_share#'] = $share;
 		// les autres commandes action visibles (réglages, identifier, batteries...) gardent leur widget Jeedom
 		$actions = '';
 		foreach($this->getCmd('action', null, true) as $cmd) {
