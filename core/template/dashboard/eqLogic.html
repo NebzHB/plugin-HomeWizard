@@ -59,7 +59,8 @@
 		.hw-widget .hw-toggle .hw-if-on, .hw-widget .hw-toggle.hw-on .hw-if-off { display: none; }
 		.hw-widget .hw-toggle.hw-on .hw-if-on { display: inline; }
 		.hw-widget .hw-toggle:not(.hw-on) { opacity: .75; }
-		.hw-widget .hw-toggle.hw-on i { color: var(--al-success-color, #4caf50); opacity: 1; }
+		.hw-widget .hw-ctl > i { color: inherit !important; } /* le thème colore les icônes des span.cursor en couleur de lien */
+		.hw-widget .hw-toggle.hw-on > i { color: var(--al-success-color, #4caf50) !important; opacity: 1; }
 		.hw-widget .hw-led { flex: 1 1 100%; cursor: default; }
 		.hw-widget .hw-led:hover { background: rgba(127,127,127,.14); }
 		.hw-widget .hw-led input[type=range] { -webkit-appearance: none !important; appearance: none !important; flex: 1; min-width: 60px; width: auto; height: 6px; margin: 0; padding: 0; border: 0; border-radius: 3px; outline: none; box-shadow: none; cursor: pointer; background: linear-gradient(to right, var(--al-success-color, #4caf50) 0, var(--al-success-color, #4caf50) var(--hw-fill, 0%), rgba(127,127,127,.35) var(--hw-fill, 0%), rgba(127,127,127,.35) 100%) !important; }
