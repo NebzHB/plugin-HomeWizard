@@ -1428,7 +1428,7 @@ class HomeWizard extends eqLogic {
 		// pied : en ligne, wifi, API
 		$foot = '';
 		$cmd = $find('online');
-		if (is_object($cmd)) $foot .= '<span><span class="hw-dot" data-hw_cmd="'.$cmd->getId().'" data-hw_kind="online" data-hw_value="'.htmlspecialchars((string)$cmd->execCmd(), ENT_QUOTES, 'UTF-8').'"></span> <span class="hw-lbl-online">'.__("En ligne", __FILE__).'</span><span class="hw-lbl-offline">'.__("Hors ligne", __FILE__).'</span></span>';
+		if (is_object($cmd)) $foot .= '<span'.(($cmd->getIsHistorized() == 1)?' class="history cursor" data-cmd_id="'.$cmd->getId().'"':'').'><span class="hw-dot" data-hw_cmd="'.$cmd->getId().'" data-hw_kind="online" data-hw_value="'.htmlspecialchars((string)$cmd->execCmd(), ENT_QUOTES, 'UTF-8').'"></span> <span class="hw-lbl-online">'.__("En ligne", __FILE__).'</span><span class="hw-lbl-offline">'.__("Hors ligne", __FILE__).'</span></span>';
 		$cmd = $find('wifi_strength');
 		if (is_object($cmd)) $foot .= '<span><i class="fas fa-wifi"></i> '.$span($cmd).' %</span>';
 		// toutes les autres commandes info visibles : dans un popup ouvert par un bouton du pied
