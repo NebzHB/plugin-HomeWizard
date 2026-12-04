@@ -1242,6 +1242,12 @@ class HomeWizard extends eqLogic {
 				return __("Redémarrer l'équipement ? Il sera indisponible quelques secondes.", __FILE__);
 			case 'action_power_off':
 				return __("Eteindre la prise ? L'appareil branché dessus ne sera plus alimenté.", __FILE__);
+			case 'action_cloud_on':
+				return __("Activer le cloud ? L'équipement se connectera au cloud HomeWizard, l'application HomeWizard Energy en recevra les données.", __FILE__);
+			case 'action_lock':
+				return __("Verrouiller la prise ? Elle restera allumée : ni son bouton ni Jeedom ne pourront l'éteindre.", __FILE__);
+			case 'action_unlock':
+				return __("Déverrouiller la prise ? Son bouton et Jeedom pourront de nouveau l'éteindre.", __FILE__);
 		}
 		return str_replace('%s', $_cmd->getName(), __("Exécuter « %s » ?", __FILE__));
 	}
@@ -1433,8 +1439,12 @@ class HomeWizard extends eqLogic {
 		if ($actions != '') $actions = '<div class="hw-actions">'.$actions.'</div>';
 		// actions à confirmer : le widget pose la question avec un message propre à chaque commande
 		$confirm = ['cancel'=>__("Annuler", __FILE__), 'ok'=>__("Confirmer", __FILE__), 'cmds'=>new stdClass()];
+		// dans le widget, ces réglages demandent toujours confirmation, même sans "Confirmer l'action" cochée
+		$alwaysConfirm = ['action_lock', 'action_unlock', 'action_cloud_on', 'action_cloud_off', 'action_reboot'];
 		foreach($this->getCmd('action') as $cmd) {
-			if ($cmd->getConfiguration('actionConfirm') == 1) $confirm['cmds']->{$cmd->getId()} = self::confirmMessage($cmd);
+			if ($cmd->getConfiguration('actionConfirm') == 1 || (in_array($cmd->getLogicalId(), $alwaysConfirm) && in_array($cmd->getLogicalId(), $used))) {
+				$confirm['cmds']->{$cmd->getId()} = self::confirmMessage($cmd);
+			}
 		}
 		$replace['#hw_confirm#'] = htmlspecialchars(json_encode($confirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 
