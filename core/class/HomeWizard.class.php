@@ -1292,6 +1292,51 @@ class HomeWizard extends eqLogic {
 			$switch = '<i class="fas fa-power-off hw-switch" data-hw_cmd="'.$state->getId().'" data-hw_kind="switch" data-hw_value="'.htmlspecialchars((string)$state->execCmd(), ENT_QUOTES, 'UTF-8').'" data-hw_on="'.$on->getId().'" data-hw_off="'.$off->getId().'" title="'.__("Allumer / Eteindre", __FILE__).'"></i>';
 		}
 
+		// réglages courants en commandes compactes : un bouton à deux états par paire marche/arrêt (verrouillage de la prise,
+		// cloud, API v1), un curseur pour la led, des boutons Identifier et Redémarrer. Seulement pour les commandes action
+		// visibles ; celles reprises ici ne sont plus affichées avec leur widget Jeedom. Le curseur prend sa propre ligne.
+		$controls = '';
+		$used = [];
+		$visibleAction = function($logical) {
+			$action = $this->getCmd('action', $logical);
+			return (is_object($action) && $action->getIsVisible() == 1) ? $action : null;
+		};
+		$value = function($cmd) {
+			return htmlspecialchars((string)$cmd->execCmd(), ENT_QUOTES, 'UTF-8');
+		};
+		foreach([
+			['switch_lock', 'action_lock', 'action_unlock', 'fa-lock', 'fa-lock-open', __("Verrouillée", __FILE__), __("Déverrouillée", __FILE__), __("Verrouillée : la prise reste allumée, ni son bouton ni Jeedom ne peuvent l'éteindre. Cliquer pour changer.", __FILE__), 'hw-locked'],
+			['cloud_enabled', 'action_cloud_on', 'action_cloud_off', 'fa-cloud', 'fa-cloud', __("Cloud", __FILE__), __("Cloud coupé", __FILE__), __("Connexion au cloud HomeWizard (application HomeWizard Energy). Cliquer pour changer.", __FILE__), ''],
+			['api_v1_enabled', 'action_api_v1_on', 'action_api_v1_off', 'fa-plug', 'fa-plug', __("API v1", __FILE__), __("API v1 coupée", __FILE__), __("API v1 locale, ouverte à toutes les applications du réseau. Cliquer pour changer.", __FILE__), ''],
+		] as $def) {
+			$info = $find($def[0]);
+			$onCmd = $visibleAction($def[1]);
+			$offCmd = $visibleAction($def[2]);
+			if (!is_object($info) || !is_object($onCmd) || !is_object($offCmd)) continue;
+			$used[] = $def[1];
+			$used[] = $def[2];
+			$controls .= '<span class="hw-ctl hw-toggle" data-hw_cmd="'.$info->getId().'" data-hw_kind="toggle" data-hw_value="'.$value($info).'" data-hw_on="'.$onCmd->getId().'" data-hw_off="'.$offCmd->getId().'"'.($def[8]?' data-hw_rootclass="'.$def[8].'"':'').' title="'.htmlspecialchars($def[7], ENT_QUOTES, 'UTF-8').'">'
+				.'<i class="fas '.$def[3].' hw-if-on"></i><i class="fas '.$def[4].' hw-if-off"></i><span class="hw-if-on">'.$def[5].'</span><span class="hw-if-off">'.$def[6].'</span></span>';
+		}
+		foreach([['action_identify', 'fa-bullseye', __("Identifier", __FILE__), __("Fait clignoter la led de l'équipement pour le repérer", __FILE__)], ['action_reboot', 'fa-redo', __("Redémarrer", __FILE__), __("Redémarrer l'équipement", __FILE__)]] as $def) {
+			$action = $visibleAction($def[0]);
+			if (!is_object($action)) continue;
+			$used[] = $def[0];
+			$controls .= '<span class="hw-ctl hw-button" data-hw_action="'.$action->getId().'" title="'.htmlspecialchars($def[3], ENT_QUOTES, 'UTF-8').'"><i class="fas '.$def[1].'"></i><span>'.$def[2].'</span></span>';
+		}
+		foreach([['status_led_brightness_pct', 'action_status_led_brightness'], ['brightness', 'action_brightness']] as $def) {
+			$info = $find($def[0]);
+			$slider = $visibleAction($def[1]);
+			if (!is_object($info) || !is_object($slider)) continue;
+			$used[] = $def[1];
+			$max = intval($slider->getConfiguration('maxValue', 100)) ?: 100;
+			$controls .= '<span class="hw-ctl hw-led" title="'.(($def[0] == 'brightness')?__("Luminosité de l'anneau", __FILE__):__("Luminosité de la led", __FILE__)).'"><i class="fas fa-sun"></i>'
+				.'<input type="range" data-role="none" min="0" max="'.$max.'" step="1" data-hw_cmd="'.$info->getId().'" data-hw_kind="led" data-hw_value="'.$value($info).'" data-hw_action="'.$slider->getId().'"/>'
+				.'<span class="hw-led-pct"></span></span>';
+			break;
+		}
+		if ($controls != '') $controls = '<div class="hw-controls">'.$controls.'</div>';
+
 		// tuiles
 		$tiles = '';
 		$cmd = $find('state_of_charge_pct');
@@ -1357,7 +1402,7 @@ class HomeWizard extends eqLogic {
 		$cmd = $find('wifi_strength');
 		if (is_object($cmd)) $foot .= '<span><i class="fas fa-wifi"></i> '.$span($cmd).' %</span>';
 		// toutes les autres commandes info visibles : dans un popup ouvert par un bouton du pied
-		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$elecLine.$tiles.$phases.$foot, $shown);
+		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$elecLine.$tiles.$phases.$controls.$foot, $shown);
 		$others = '';
 		foreach($this->getCmd('info', null, true) as $cmd) {
 			if (in_array($cmd->getId(), $shown[1])) continue;
@@ -1377,10 +1422,12 @@ class HomeWizard extends eqLogic {
 		$replace['#hw_tiles#'] = $tiles;
 		$replace['#hw_phases#'] = $phases;
 		$replace['#hw_elec#'] = $elecLine;
+		$replace['#hw_controls#'] = $controls;
 		// les autres commandes action visibles (réglages, identifier, batteries...) gardent leur widget Jeedom
 		$actions = '';
 		foreach($this->getCmd('action', null, true) as $cmd) {
 			if (in_array($cmd->getLogicalId(), ['action_power_on', 'action_power_off']) && $switch != '') continue;
+			if (in_array($cmd->getLogicalId(), $used)) continue;
 			$actions .= $cmd->toHtml($_version, '');
 		}
 		if ($actions != '') $actions = '<div class="hw-actions">'.$actions.'</div>';
