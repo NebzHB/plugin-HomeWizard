@@ -11,6 +11,8 @@
 		.hw-widget .hw-lbl-export, .hw-widget.hw-export .hw-lbl-import { display: none; }
 		.hw-widget.hw-export .hw-lbl-export { display: inline; }
 		.hw-widget.hw-export .hw-main-value { color: var(--al-success-color, #4caf50); }
+		.hw-widget.hw-import .hw-main-value { color: #b58900; } /* jaune du graphique, assombri pour rester lisible sur fond clair */
+		body[data-theme$="Dark"] .hw-widget.hw-import .hw-main-value { color: #f2b705; }
 		.hw-widget .hw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 		.hw-widget .hw-tile { border-radius: 6px; padding: 4px 8px; background: rgba(127,127,127,.12); min-width: 0; }
 		.hw-widget .hw-tile-label { font-size: 11px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -254,6 +256,7 @@
 						break;
 					case 'power': // négatif = injection : valeur absolue, le libellé et la couleur changent
 						root.classList.toggle('hw-export', number < 0);
+						root.classList.toggle('hw-import', number > 0);
 						el.textContent = format(isNaN(number) ? value : Math.abs(number), 0);
 						break;
 					default:
