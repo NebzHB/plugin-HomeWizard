@@ -15,9 +15,9 @@
 	"hasDependency": true,
 	"hasOwnDeamon": true,
 	"require": "4.4",
-	"requireOsVersion": "12",
 	"os": {
-		"min": 12
+		"min": 12,
+		"max": ""
 	},
 	"category": "devicecommunication",
 	"issue": "https://github.com/NebzHB/jeedom_docs/issues",
