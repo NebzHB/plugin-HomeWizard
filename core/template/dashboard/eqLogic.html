@@ -26,6 +26,16 @@
 		.hw-widget .hw-chart svg { display: block; width: 100%; height: 100%; }
 		.hw-widget .hw-chart ~ .hw-chart-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 10px; opacity: .65; white-space: nowrap; }
 		.hw-widget .hw-chart-legend b { font-weight: 600; }
+		.hw-widget .hw-share { margin-top: 8px; }
+		.hw-widget .hw-share-bar, .hw-widget .hw-share-lbl { display: flex; gap: 2px; }
+		.hw-widget .hw-share-bar { height: 8px; border-radius: 4px; overflow: hidden; background: rgba(127,127,127,.15); }
+		.hw-widget .hw-share-seg { flex: 1 1 0; min-width: 0; background: #f2b705; transition: flex-grow .4s; }
+		.hw-widget .hw-share-seg.hw-share-out { background: var(--al-success-color, #43a047); }
+		.hw-widget .hw-share-l2 { opacity: .6; }
+		.hw-widget .hw-share-l3 { opacity: .8; }
+		.hw-widget .hw-share-lbl { margin-top: 2px; font-size: 10px; opacity: .7; white-space: nowrap; }
+		.hw-widget .hw-share-lbl > span { flex: 1 1 0; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+		.hw-widget .hw-share-lbl b { font-weight: 600; }
 		.hw-widget .hw-bar { height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin-top: 3px; overflow: hidden; }
 		.hw-widget .hw-bar > div { height: 100%; width: 0; background: var(--al-success-color, #4caf50); transition: width .4s; }
 		.hw-widget table.hw-phases { width: 100%; margin-top: 8px; font-size: 12px; border-collapse: collapse; }
@@ -89,6 +99,7 @@
 		</div>
 		#hw_chart#
 		#hw_chart_legend#
+		#hw_share#
 		#hw_tiles#
 		#hw_phases#
 		#hw_controls#
@@ -262,6 +273,23 @@
 						break;
 					case 'text':
 						el.textContent = (value === '' || value === null || value === undefined) ? '—' : value;
+						break;
+					case 'share': // part de chaque phase : on recalcule toute la barre à chaque valeur
+						el.hw_power = number;
+						var bar = el.closest('.hw-share');
+						var segs = bar.querySelectorAll('.hw-share-seg');
+						var labs = bar.querySelectorAll('.hw-share-lbl > span');
+						var total = 0;
+						segs.forEach(function(seg) { total += Math.abs(seg.hw_power || 0); });
+						segs.forEach(function(seg, i) {
+							var part = total ? Math.abs(seg.hw_power || 0) * 100 / total : 0;
+							seg.style.flexGrow = total ? Math.max(part, 0.5) : 1;
+							seg.classList.toggle('hw-share-out', (seg.hw_power || 0) < 0);
+							if (labs[i]) {
+								labs[i].style.flexGrow = Math.max(part, 22); // libellés lisibles même pour une petite part
+								labs[i].querySelector('b').textContent = total ? Math.round(part) + ' %' : '—';
+							}
+						});
 						break;
 					case 'chart':
 						chartRecord(el.getAttribute('data-hw_cmd'), value);
