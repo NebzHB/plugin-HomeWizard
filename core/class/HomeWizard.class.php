@@ -1439,6 +1439,10 @@ class HomeWizard extends eqLogic {
 		$replace['#hw_phases#'] = $phases;
 		$replace['#hw_elec#'] = $elecLine;
 		$replace['#hw_controls#'] = $controls;
+		// hauteur : suit le contenu, sauf si l'utilisateur a choisi de garder celle du mode édition
+		$autoHeight = ($this->getConfiguration('fixedHeight', 0) != 1);
+		$replace['#hw_autoheight#'] = ($autoHeight) ? '1' : '0';
+		if ($autoHeight) $replace['#height#'] = 'auto';
 		$replace['#hw_chart#'] = $chart;
 		$replace['#hw_chart_legend#'] = $chartLegend;
 		// les autres commandes action visibles (réglages, identifier, batteries...) gardent leur widget Jeedom
