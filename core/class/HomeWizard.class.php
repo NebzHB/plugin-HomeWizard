@@ -1469,7 +1469,7 @@ class HomeWizard extends eqLogic {
 		}
 		if ($actions != '') $actions = '<div class="hw-actions">'.$actions.'</div>';
 		// actions à confirmer : le widget pose la question avec un message propre à chaque commande
-		$confirm = ['cancel'=>__("Annuler", __FILE__), 'ok'=>__("Confirmer", __FILE__), 'cmds'=>new stdClass()];
+		$confirm = ['cancel'=>__("Annuler", __FILE__), 'ok'=>__("Confirmer", __FILE__), 'history'=>__("Historique", __FILE__), 'cmds'=>new stdClass()];
 		// dans le widget, ces réglages demandent toujours confirmation, même sans "Confirmer l'action" cochée
 		$alwaysConfirm = ['action_lock', 'action_unlock', 'action_cloud_on', 'action_cloud_off', 'action_reboot'];
 		foreach($this->getCmd('action') as $cmd) {

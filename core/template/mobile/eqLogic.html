@@ -486,6 +486,17 @@
 					jeedom.cmd.execute({id: el.getAttribute('data-hw_action'), value: {slider: parseInt(el.value)}});
 				});
 			});
+			// mobile : le core n'ouvre l'historique que pour ses propres commandes (.cmd[data-type=info]) ; ici un appui
+			// sur une valeur historisée du widget ouvre directement la page Historique de la commande
+			root.addEventListener('click', function(event) {
+				var history = event.target.closest('.history[data-cmd_id]');
+				if (!history || !root.contains(history) || typeof jeedomUtils === 'undefined' || typeof jeedomUtils.loadPage !== 'function') return;
+				event.stopPropagation();
+				event.preventDefault();
+				var popupEl = root.querySelector('.hw-popup.hw-open');
+				if (popupEl) popupEl.classList.remove('hw-open');
+				jeedomUtils.loadPage('history', confirm.history || 'Historique', history.getAttribute('data-cmd_id'));
+			});
 			var button = root.querySelector('.hw-switch');
 			if (button) {
 				button.addEventListener('click', function() {
