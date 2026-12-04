@@ -155,10 +155,12 @@
 				var W = 300, H = 40;
 				var x = function(t) { return Math.max(0, (t - start) * W / CHART_SPAN).toFixed(1); };
 				var y = function(v) { return (2 + (max - v) * (H - 4) / (max - min)).toFixed(1); };
-				// en escalier : une valeur reste vraie jusqu'à la suivante (sinon une longue période stable suivie d'un
-				// changement dessinait une diagonale)
+				// courbe lissée entre deux mesures rapprochées ; après une longue période sans nouvelle valeur (débit nul,
+				// puissance stable), la valeur est tenue jusqu'au changement au lieu d'une longue diagonale
 				var line = points.map(function(point, i) {
-					return i ? 'L' + x(point[0]) + ' ' + y(points[i - 1][1]) + ' L' + x(point[0]) + ' ' + y(point[1]) : 'M' + x(point[0]) + ' ' + y(point[1]);
+					if (!i) return 'M' + x(point[0]) + ' ' + y(point[1]);
+					var hold = (point[0] - points[i - 1][0] > 30000) ? 'L' + x(point[0] - 1000) + ' ' + y(points[i - 1][1]) + ' ' : '';
+					return hold + 'L' + x(point[0]) + ' ' + y(point[1]);
 				}).join(' ');
 				var zero = y(0);
 				var up = signed ? '#f2b705' : '#2196f3', down = signed ? 'var(--al-success-color, #43a047)' : up;
