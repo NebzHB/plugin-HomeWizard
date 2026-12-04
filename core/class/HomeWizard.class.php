@@ -1321,14 +1321,14 @@ class HomeWizard extends eqLogic {
 			if (!is_object($info) || !is_object($onCmd) || !is_object($offCmd)) continue;
 			$used[] = $def[1];
 			$used[] = $def[2];
-			$controls .= '<span class="hw-ctl hw-toggle" data-hw_cmd="'.$info->getId().'" data-hw_kind="toggle" data-hw_value="'.$value($info).'" data-hw_on="'.$onCmd->getId().'" data-hw_off="'.$offCmd->getId().'"'.($def[8]?' data-hw_rootclass="'.$def[8].'"':'').' title="'.htmlspecialchars($def[7], ENT_QUOTES, 'UTF-8').'">'
+			$controls .= '<span class="hw-ctl hw-toggle cursor" data-hw_cmd="'.$info->getId().'" data-hw_kind="toggle" data-hw_value="'.$value($info).'" data-hw_on="'.$onCmd->getId().'" data-hw_off="'.$offCmd->getId().'"'.($def[8]?' data-hw_rootclass="'.$def[8].'"':'').' title="'.htmlspecialchars($def[7], ENT_QUOTES, 'UTF-8').'">'
 				.'<i class="fas '.$def[3].' hw-if-on"></i><i class="fas '.$def[4].' hw-if-off"></i><span class="hw-if-on">'.$def[5].'</span><span class="hw-if-off">'.$def[6].'</span></span>';
 		}
 		foreach([['action_identify', 'fa-bullseye', __("Identifier", __FILE__), __("Fait clignoter la led de l'équipement pour le repérer", __FILE__)], ['action_reboot', 'fa-redo', __("Redémarrer", __FILE__), __("Redémarrer l'équipement", __FILE__)]] as $def) {
 			$action = $visibleAction($def[0]);
 			if (!is_object($action)) continue;
 			$used[] = $def[0];
-			$controls .= '<span class="hw-ctl hw-button" data-hw_action="'.$action->getId().'" title="'.htmlspecialchars($def[3], ENT_QUOTES, 'UTF-8').'"><i class="fas '.$def[1].'"></i><span>'.$def[2].'</span></span>';
+			$controls .= '<span class="hw-ctl hw-button cursor" data-hw_action="'.$action->getId().'" title="'.htmlspecialchars($def[3], ENT_QUOTES, 'UTF-8').'"><i class="fas '.$def[1].'"></i><span>'.$def[2].'</span></span>';
 		}
 		foreach([['status_led_brightness_pct', 'action_status_led_brightness'], ['brightness', 'action_brightness']] as $def) {
 			$info = $find($def[0]);
