@@ -1299,7 +1299,7 @@ class HomeWizard extends eqLogic {
 		}
 
 		// réglages courants en commandes compactes : un bouton à deux états par paire marche/arrêt (verrouillage de la prise,
-		// cloud, API v1), un curseur pour la led, des boutons Identifier et Redémarrer. Seulement pour les commandes action
+		// cloud), un curseur pour la led, des boutons Identifier et Redémarrer. Seulement pour les commandes action
 		// visibles ; celles reprises ici ne sont plus affichées avec leur widget Jeedom. Le curseur prend sa propre ligne.
 		$controls = '';
 		$used = [];
@@ -1313,7 +1313,6 @@ class HomeWizard extends eqLogic {
 		foreach([
 			['switch_lock', 'action_lock', 'action_unlock', 'fa-lock', 'fa-lock-open', __("Verrouillée", __FILE__), __("Déverrouillée", __FILE__), __("Verrouillée : la prise reste allumée, ni son bouton ni Jeedom ne peuvent l'éteindre. Cliquer pour changer.", __FILE__), 'hw-locked'],
 			['cloud_enabled', 'action_cloud_on', 'action_cloud_off', 'fa-cloud', 'fa-cloud', __("Cloud", __FILE__), __("Cloud coupé", __FILE__), __("Connexion au cloud HomeWizard (application HomeWizard Energy). Cliquer pour changer.", __FILE__), ''],
-			['api_v1_enabled', 'action_api_v1_on', 'action_api_v1_off', 'fa-plug', 'fa-plug', __("API v1", __FILE__), __("API v1 coupée", __FILE__), __("API v1 locale, ouverte à toutes les applications du réseau. Cliquer pour changer.", __FILE__), ''],
 		] as $def) {
 			$info = $find($def[0]);
 			$onCmd = $visibleAction($def[1]);
@@ -1465,6 +1464,7 @@ class HomeWizard extends eqLogic {
 		foreach($this->getCmd('action', null, true) as $cmd) {
 			if (in_array($cmd->getLogicalId(), ['action_power_on', 'action_power_off']) && $switch != '') continue;
 			if (in_array($cmd->getLogicalId(), $used)) continue;
+			if (in_array($cmd->getLogicalId(), ['action_api_v1_on', 'action_api_v1_off'])) continue; // réglage de l'équipement, pas du widget
 			$actions .= $cmd->toHtml($_version, '');
 		}
 		if ($actions != '') $actions = '<div class="hw-actions">'.$actions.'</div>';
