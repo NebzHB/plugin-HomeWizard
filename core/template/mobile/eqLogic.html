@@ -17,9 +17,14 @@
 		.hw-widget .hw-tile-value { font-size: 15px; font-weight: 600; white-space: nowrap; }
 		.hw-widget .hw-tile-value small { font-size: 11px; font-weight: 400; opacity: .7; }
 		.hw-widget .hw-tile-sub { font-size: 10px; font-weight: 400; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-		.hw-widget .hw-elec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 6px; font-size: 13px; font-weight: 600; }
-		.hw-widget .hw-elec > i { font-size: 11px; opacity: .6; }
-		.hw-widget .hw-elec small { font-size: 11px; font-weight: 400; opacity: .7; }
+		.hw-widget .hw-head { position: relative; z-index: 1; }
+		.hw-widget .hw-elec { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; gap: 0 10px; flex: none; align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.4; text-align: right; white-space: nowrap; }
+		.hw-widget .hw-elec small { font-size: 10px; font-weight: 400; opacity: .7; }
+		.hw-widget .hw-chart { position: relative; z-index: 0; height: 38px; margin: -18px -10px 0 -10px; }
+		.hw-widget .hw-chart svg { display: block; width: 100%; height: 100%; }
+		.hw-widget .hw-chart ~ .hw-chart-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 10px; opacity: .65; white-space: nowrap; }
+		.hw-widget .hw-chart-legend b { font-weight: 600; }
+		.hw-widget.hw-has-chart .hw-main-value, .hw-widget.hw-has-chart .hw-main-label, .hw-widget.hw-has-chart .hw-elec { text-shadow: 0 0 6px var(--hw-bg, #fff), 0 0 3px var(--hw-bg, #fff), 0 0 1px var(--hw-bg, #fff); }
 		.hw-widget .hw-bar { height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin-top: 3px; overflow: hidden; }
 		.hw-widget .hw-bar > div { height: 100%; width: 0; background: var(--al-success-color, #4caf50); transition: width .4s; }
 		.hw-widget table.hw-phases { width: 100%; margin-top: 8px; font-size: 12px; border-collapse: collapse; }
@@ -71,9 +76,11 @@
 		<div class="hw-head">
 			<img class="hw-img" src="#hw_image#" alt=""/>
 			<div class="hw-main">#hw_main#</div>
+			#hw_elec#
 			#hw_switch#
 		</div>
-		#hw_elec#
+		#hw_chart#
+		#hw_chart_legend#
 		#hw_tiles#
 		#hw_phases#
 		#hw_controls#
@@ -95,6 +102,98 @@
 				var number = parseFloat(value);
 				if (isNaN(number)) return value;
 				return number.toLocaleString(undefined, {maximumFractionDigits: decimals});
+			};
+			// graphique des 10 dernières minutes : mémoire commune à tous les widgets de la page, par commande, gardée après un redessin
+			var CHART_SPAN = 600000;
+			var chartStore = window.hwChartStore = window.hwChartStore || {data: {}, loaded: {}, uid: 0};
+			var chartRecord = function(id, value) {
+				var number = parseFloat(value);
+				if (isNaN(number)) return;
+				var list = chartStore.data[id] = chartStore.data[id] || [];
+				var now = Date.now();
+				var last = list[list.length - 1];
+				if (last && now - last[0] < 1000) {
+					last[1] = number; // même valeur reçue par plusieurs widgets
+				} else {
+					list.push([now, number]);
+				}
+				while (list.length > 2 && list[1][0] < now - CHART_SPAN) list.shift(); // garde un point avant la fenêtre
+			};
+			var chartDraw = function(el) {
+				var widget = el.closest('.hw-widget');
+				var stats = widget ? widget.querySelector('.hw-chart-stats') : null;
+				var list = chartStore.data[el.getAttribute('data-hw_cmd')] || [];
+				var now = Date.now(), start = now - CHART_SPAN;
+				var points = list.slice();
+				if (points.length) points.push([now, points[points.length - 1][1]]);
+				if (points.length < 3) { // pas encore assez de mesures
+					el.innerHTML = '';
+					if (stats) stats.innerHTML = '';
+					return;
+				}
+				var signed = el.getAttribute('data-hw_mode') == 'power';
+				var values = points.map(function(point) { return point[1]; });
+				var shown = points.filter(function(point) { return point[0] >= start; }).map(function(point) { return point[1]; });
+				var min = Math.min.apply(null, values.concat([0])), max = Math.max.apply(null, values.concat([0]));
+				if (max == min) max = min + 1;
+				var W = 300, H = 40;
+				var x = function(t) { return Math.max(0, (t - start) * W / CHART_SPAN).toFixed(1); };
+				var y = function(v) { return (2 + (max - v) * (H - 4) / (max - min)).toFixed(1); };
+				var line = points.map(function(point, i) { return (i ? 'L' : 'M') + x(point[0]) + ' ' + y(point[1]); }).join(' ');
+				var zero = y(0);
+				var up = signed ? '#f2b705' : '#2196f3', down = signed ? 'var(--al-success-color, #43a047)' : up;
+				var id = el.hw_uid = el.hw_uid || ('hwc' + (++chartStore.uid));
+				var first = x(points[0][0]);
+				var fill = line + ' L' + W + ' ' + zero + ' L' + first + ' ' + zero + 'Z';
+				var stroke = ' fill="none" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"';
+				el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><defs>'
+					+ '<linearGradient id="' + id + 'u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + up + '" stop-opacity=".45"/><stop offset="1" stop-color="' + up + '" stop-opacity="0"/></linearGradient>'
+					+ '<linearGradient id="' + id + 'd" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:' + down + '" stop-opacity=".45"/><stop offset="1" style="stop-color:' + down + '" stop-opacity="0"/></linearGradient>'
+					+ '<clipPath id="' + id + 'a"><rect x="0" y="-5" width="' + W + '" height="' + (parseFloat(zero) + 5) + '"/></clipPath>'
+					+ '<clipPath id="' + id + 'b"><rect x="0" y="' + zero + '" width="' + W + '" height="' + H + '"/></clipPath></defs>'
+					+ (signed ? '<line x1="0" x2="' + W + '" y1="' + zero + '" y2="' + zero + '" stroke="rgba(127,127,127,.35)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' : '')
+					+ '<path d="' + fill + '" fill="url(#' + id + 'u)" clip-path="url(#' + id + 'a)"/><path d="' + fill + '" fill="url(#' + id + 'd)" clip-path="url(#' + id + 'b)"/>'
+					+ '<path d="' + line + '"' + stroke + ' stroke="' + up + '" clip-path="url(#' + id + 'a)"/><path d="' + line + '"' + stroke + ' style="stroke:' + down + '" clip-path="url(#' + id + 'b)"/></svg>';
+				if (stats && shown.length) {
+					var dec = parseInt(el.getAttribute('data-hw_dec')) || 0;
+					var unit = signed ? 'W' : 'L/min';
+					var avg = shown.reduce(function(a, v) { return a + v; }, 0) / shown.length;
+					stats.innerHTML = 'min <b>' + format(Math.min.apply(null, shown), dec) + '</b> · moy <b>' + format(avg, dec) + '</b> · max <b>' + format(Math.max.apply(null, shown), dec) + '</b> ' + unit;
+				}
+			};
+			var chartRedraw = function(id) {
+				document.querySelectorAll('.hw-widget .hw-chart[data-hw_cmd="' + id + '"]').forEach(chartDraw);
+			};
+			// à l'ouverture : les 10 dernières minutes de l'historique Jeedom, si la commande est historisée
+			var chartHistory = function(el) {
+				var id = el.getAttribute('data-hw_cmd');
+				if (el.getAttribute('data-hw_history') != 1 || chartStore.loaded[id] || !jeedom.history || typeof jeedom.history.get !== 'function') return;
+				chartStore.loaded[id] = true;
+				var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+				var local = function(ms) {
+					var d = new Date(ms);
+					return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+				};
+				// les dates de l'historique sont l'heure du serveur comptée comme UTC
+				var offset = (typeof jeeFrontEnd !== 'undefined' && jeeFrontEnd.serverTZoffsetMin != null) ? jeeFrontEnd.serverTZoffsetMin : -new Date().getTimezoneOffset();
+				jeedom.history.get({
+					global: false,
+					noDisplayError: true,
+					cmd_id: id,
+					dateStart: local(Date.now() - CHART_SPAN - 60000),
+					dateEnd: local(Date.now()),
+					addFirstPreviousValue: true,
+					success: function(result) {
+						if (!result || !Array.isArray(result.data)) return;
+						var list = chartStore.data[id] || [];
+						var firstLive = list.length ? list[0][0] : Infinity;
+						var old = result.data.map(function(point) { return [point[0] - offset * 60000, parseFloat(point[1])]; }).filter(function(point) {
+							return !isNaN(point[1]) && point[0] < firstLive && point[0] > Date.now() - CHART_SPAN - 3600000;
+						});
+						chartStore.data[id] = old.concat(list);
+						chartRedraw(id);
+					}
+				});
 			};
 			var apply = function(el, value) {
 				var root = el.closest('.hw-widget');
@@ -123,6 +222,10 @@
 					case 'text':
 						el.textContent = (value === '' || value === null || value === undefined) ? '—' : value;
 						break;
+					case 'chart':
+						chartRecord(el.getAttribute('data-hw_cmd'), value);
+						chartDraw(el);
+						break;
 					case 'power': // négatif = injection : valeur absolue, le libellé et la couleur changent
 						root.classList.toggle('hw-export', number < 0);
 						el.textContent = format(isNaN(number) ? value : Math.abs(number), 0);
@@ -146,6 +249,23 @@
 					});
 				});
 			});
+			var chartEl = root.querySelector('.hw-chart');
+			if (chartEl) {
+				root.classList.add('hw-has-chart');
+				// halo de la couleur du widget autour des valeurs posées sur le graphique
+				var rootStyle = window.getComputedStyle(root);
+				var bg = (rootStyle.backgroundColor || '').match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+%?))?/);
+				if (bg && !(bg[4] !== undefined && parseFloat(bg[4]) == 0)) root.style.setProperty('--hw-bg', 'rgb(' + bg[1] + ', ' + bg[2] + ', ' + bg[3] + ')');
+				chartHistory(chartEl);
+				// la fenêtre glisse même sans nouvelle valeur (débit nul, puissance stable)
+				var chartTimer = setInterval(function() {
+					if (!document.body.contains(chartEl)) {
+						clearInterval(chartTimer);
+						return;
+					}
+					chartDraw(chartEl);
+				}, 10000);
+			}
 			var more = root.querySelector('.hw-more');
 			var popup = root.querySelector('.hw-popup');
 			if (more && popup) {

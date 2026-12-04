@@ -1399,7 +1399,17 @@ class HomeWizard extends eqLogic {
 			if (!is_object($cmd)) continue;
 			$line .= '<span title="'.$item[0].'">'.$item[4].$span($cmd, 'number', $item[3]).($item[2]?' <small>'.$item[2].'</small>':'').'</span>';
 		}
-		$elecLine = ($line != '') ? '<div class="hw-elec"><i class="fas fa-bolt"></i>'.$line.'</div>' : '';
+		$elecLine = ($line != '') ? '<div class="hw-elec">'.$line.'</div>' : '';
+		// graphique des 10 dernières minutes de la mesure principale, en fond sous la valeur
+		// (signé : jaune au-dessus de zéro, vert en dessous ; débit d'eau en bleu)
+		$chart = '';
+		$chartLegend = '';
+		$chartCmd = is_object($power) ? $power : $water;
+		if (is_object($chartCmd) && $this->getConfiguration('hwNoChart', 0) != 1) {
+			$history = ($chartCmd->getIsHistorized() == 1);
+			$chart = '<div class="hw-chart'.($history?' history cursor':'').'" data-cmd_id="'.$chartCmd->getId().'" data-hw_cmd="'.$chartCmd->getId().'" data-hw_kind="chart" data-hw_value="'.$value($chartCmd).'" data-hw_history="'.($history?1:0).'" data-hw_mode="'.(is_object($power)?'power':'water').'" data-hw_dec="'.(is_object($power)?0:1).'"></div>';
+			$chartLegend = '<div class="hw-chart-legend"><span>10 min</span><span class="hw-chart-stats"></span></div>';
+		}
 
 		// pied : en ligne, wifi, API
 		$foot = '';
@@ -1408,7 +1418,7 @@ class HomeWizard extends eqLogic {
 		$cmd = $find('wifi_strength');
 		if (is_object($cmd)) $foot .= '<span><i class="fas fa-wifi"></i> '.$span($cmd).' %</span>';
 		// toutes les autres commandes info visibles : dans un popup ouvert par un bouton du pied
-		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$elecLine.$tiles.$phases.$controls.$foot, $shown);
+		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$elecLine.$chart.$tiles.$phases.$controls.$foot, $shown);
 		$others = '';
 		foreach($this->getCmd('info', null, true) as $cmd) {
 			if (in_array($cmd->getId(), $shown[1])) continue;
@@ -1429,6 +1439,8 @@ class HomeWizard extends eqLogic {
 		$replace['#hw_phases#'] = $phases;
 		$replace['#hw_elec#'] = $elecLine;
 		$replace['#hw_controls#'] = $controls;
+		$replace['#hw_chart#'] = $chart;
+		$replace['#hw_chart_legend#'] = $chartLegend;
 		// les autres commandes action visibles (réglages, identifier, batteries...) gardent leur widget Jeedom
 		$actions = '';
 		foreach($this->getCmd('action', null, true) as $cmd) {
