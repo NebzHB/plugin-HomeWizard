@@ -16,6 +16,10 @@
 		.hw-widget .hw-tile-label { font-size: 11px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 		.hw-widget .hw-tile-value { font-size: 15px; font-weight: 600; white-space: nowrap; }
 		.hw-widget .hw-tile-value small { font-size: 11px; font-weight: 400; opacity: .7; }
+		.hw-widget .hw-tile-sub { font-size: 10px; font-weight: 400; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.hw-widget .hw-elec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 6px; font-size: 13px; font-weight: 600; }
+		.hw-widget .hw-elec > i { font-size: 11px; opacity: .6; }
+		.hw-widget .hw-elec small { font-size: 11px; font-weight: 400; opacity: .7; }
 		.hw-widget .hw-bar { height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin-top: 3px; overflow: hidden; }
 		.hw-widget .hw-bar > div { height: 100%; width: 0; background: var(--al-success-color, #4caf50); transition: width .4s; }
 		.hw-widget table.hw-phases { width: 100%; margin-top: 8px; font-size: 12px; border-collapse: collapse; }
@@ -57,6 +61,7 @@
 			<div class="hw-main">#hw_main#</div>
 			#hw_switch#
 		</div>
+		#hw_elec#
 		#hw_tiles#
 		#hw_phases#
 		#hw_actions#

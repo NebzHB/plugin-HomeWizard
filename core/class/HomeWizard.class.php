@@ -1310,6 +1310,14 @@ class HomeWizard extends eqLogic {
 		if (is_object($cmd) && is_object($find(['tariff', 'active_tariff']))) $tiles .= $tile(__("Tarif", __FILE__), $span($cmd, 'text'));
 		$cmd = $find(['batteries_mode']);
 		if (is_object($cmd)) $tiles .= $tile(__("Batteries", __FILE__), $span($cmd, 'text'));
+		// tarif capacitaire (Belgique) : moyenne du quart d'heure en cours et pic du mois
+		$cmd = $find('average_power_15m_w');
+		if (is_object($cmd)) $tiles .= $tile(__("Moyenne ¼ h", __FILE__), $span($cmd).' <small>W</small>');
+		$cmd = $find('monthly_power_peak_w');
+		if (is_object($cmd)) {
+			$when = $find('monthly_power_peak_timestamp');
+			$tiles .= $tile(__("Pic du mois", __FILE__), $span($cmd).' <small>W</small>'.(is_object($when)?'<div class="hw-tile-sub">'.$span($when, 'text').'</div>':''));
+		}
 		if ($tiles != '') $tiles = '<div class="hw-tiles">'.$tiles.'</div>';
 
 		// phases (seulement s'il y en a plusieurs)
@@ -1325,6 +1333,22 @@ class HomeWizard extends eqLogic {
 			}
 			$phases = '<table class="hw-phases">'.$phases.'</table>';
 		}
+		// grandeurs électriques sur une ligne : tension et courant en monophasé (en triphasé ils sont dans le tableau des phases),
+		// fréquence et facteur de puissance quand l'équipement les donne
+		$elec = [];
+		if ($phases == '') {
+			$elec[] = [__("Tension", __FILE__), ['voltage_l1_v', 'voltage_v', 'active_voltage_v', 'active_voltage_l1_v'], 'V', 0, ''];
+			$elec[] = [__("Courant", __FILE__), ['current_a', 'current_l1_a', 'active_current_a', 'active_current_l1_a'], 'A', 2, ''];
+		}
+		$elec[] = [__("Fréquence", __FILE__), ['frequency_hz', 'active_frequency_hz'], 'Hz', 2, ''];
+		$elec[] = [__("Facteur de puissance", __FILE__), ['power_factor', 'active_power_factor'], '', 2, 'cos φ '];
+		$line = '';
+		foreach($elec as $item) {
+			$cmd = $find($item[1]);
+			if (!is_object($cmd)) continue;
+			$line .= '<span title="'.$item[0].'">'.$item[4].$span($cmd, 'number', $item[3]).($item[2]?' <small>'.$item[2].'</small>':'').'</span>';
+		}
+		$elecLine = ($line != '') ? '<div class="hw-elec"><i class="fas fa-bolt"></i>'.$line.'</div>' : '';
 
 		// pied : en ligne, wifi, API
 		$foot = '';
@@ -1333,7 +1357,7 @@ class HomeWizard extends eqLogic {
 		$cmd = $find('wifi_strength');
 		if (is_object($cmd)) $foot .= '<span><i class="fas fa-wifi"></i> '.$span($cmd).' %</span>';
 		// toutes les autres commandes info visibles : dans un popup ouvert par un bouton du pied
-		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$tiles.$phases.$foot, $shown);
+		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$elecLine.$tiles.$phases.$foot, $shown);
 		$others = '';
 		foreach($this->getCmd('info', null, true) as $cmd) {
 			if (in_array($cmd->getId(), $shown[1])) continue;
@@ -1352,6 +1376,7 @@ class HomeWizard extends eqLogic {
 		$replace['#hw_switch#'] = $switch;
 		$replace['#hw_tiles#'] = $tiles;
 		$replace['#hw_phases#'] = $phases;
+		$replace['#hw_elec#'] = $elecLine;
 		// les autres commandes action visibles (réglages, identifier, batteries...) gardent leur widget Jeedom
 		$actions = '';
 		foreach($this->getCmd('action', null, true) as $cmd) {
