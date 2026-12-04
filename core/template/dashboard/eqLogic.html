@@ -51,7 +51,12 @@
 		.hw-widget .hw-toggle.hw-on i { color: var(--al-success-color, #4caf50); opacity: 1; }
 		.hw-widget .hw-led { flex: 1 1 100%; cursor: default; }
 		.hw-widget .hw-led:hover { background: rgba(127,127,127,.14); }
-		.hw-widget .hw-led input[type=range] { flex: 1; min-width: 60px; width: auto; height: 18px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; accent-color: var(--al-success-color, #4caf50); cursor: pointer; }
+		.hw-widget .hw-led input[type=range] { -webkit-appearance: none !important; appearance: none !important; flex: 1; min-width: 60px; width: auto; height: 6px; margin: 0; padding: 0; border: 0; border-radius: 3px; outline: none; box-shadow: none; cursor: pointer; background: linear-gradient(to right, var(--al-success-color, #4caf50) 0, var(--al-success-color, #4caf50) var(--hw-fill, 0%), rgba(127,127,127,.35) var(--hw-fill, 0%), rgba(127,127,127,.35) 100%) !important; }
+		.hw-widget .hw-led input[type=range]::-webkit-slider-runnable-track { height: 6px; border: 0; background: transparent; box-shadow: none; }
+		.hw-widget .hw-led input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; border: 2px solid #fff; background: var(--al-success-color, #4caf50); box-shadow: 0 1px 3px rgba(0,0,0,.4); cursor: pointer; }
+		.hw-widget .hw-led input[type=range]::-moz-range-track { height: 6px; border: 0; background: transparent; }
+		.hw-widget .hw-led input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--al-success-color, #4caf50); }
+		.hw-widget .hw-led input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--al-success-color, #4caf50); box-shadow: 0 1px 3px rgba(0,0,0,.4); cursor: pointer; }
 		.hw-widget .hw-led-pct { min-width: 34px; text-align: right; font-weight: 600; }
 		.hw-widget.hw-locked .hw-switch { cursor: not-allowed; }
 		.hw-widget .hw-more { display: inline-block; min-width: 16px; padding: 0 3px; text-align: center; font-size: 13px; }
@@ -215,6 +220,7 @@
 					case 'led': // curseur de luminosité, en % quelle que soit l'échelle de l'équipement
 						if (el.hw_dragging || isNaN(number)) break;
 						el.value = number;
+						el.style.setProperty('--hw-fill', (number * 100 / (parseInt(el.max) || 100)) + '%'); // partie remplie du curseur
 						el.parentNode.querySelector('.hw-led-pct').textContent = Math.round(number * 100 / (parseInt(el.max) || 100)) + ' %';
 						break;
 					case 'bar':
@@ -398,6 +404,7 @@
 				var pct = el.parentNode.querySelector('.hw-led-pct');
 				el.addEventListener('input', function() {
 					el.hw_dragging = true;
+					el.style.setProperty('--hw-fill', (el.value * 100 / (parseInt(el.max) || 100)) + '%');
 					pct.textContent = Math.round(el.value * 100 / (parseInt(el.max) || 100)) + ' %';
 				});
 				el.addEventListener('change', function() {
