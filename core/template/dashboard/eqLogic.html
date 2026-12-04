@@ -1,4 +1,4 @@
-<div class="eqLogic eqLogic-widget allowResize hw-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-hw_confirm="#hw_confirm#" style="width:#width#;height:#height#;#style#">
+<div class="eqLogic eqLogic-widget allowResize hw-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-hw_confirm="#hw_confirm#" data-hw_autoheight="#hw_autoheight#" style="width:#width#;height:#height#;#style#">
 	<style>
 		.hw-widget { min-width: 250px; position: relative; }
 		.hw-widget .hw-body { padding: 4px 10px 8px 10px; text-align: left; }
@@ -11,11 +11,31 @@
 		.hw-widget .hw-lbl-export, .hw-widget.hw-export .hw-lbl-import { display: none; }
 		.hw-widget.hw-export .hw-lbl-export { display: inline; }
 		.hw-widget.hw-export .hw-main-value { color: var(--al-success-color, #4caf50); }
+		.hw-widget.hw-import .hw-main-value { color: #f2b705; } /* même jaune que la courbe */
+		.hw-widget.hw-flowing .hw-main-value { color: #2196f3; } /* débit d'eau : même bleu que la courbe */
 		.hw-widget .hw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 		.hw-widget .hw-tile { border-radius: 6px; padding: 4px 8px; background: rgba(127,127,127,.12); min-width: 0; }
 		.hw-widget .hw-tile-label { font-size: 11px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 		.hw-widget .hw-tile-value { font-size: 15px; font-weight: 600; white-space: nowrap; }
 		.hw-widget .hw-tile-value small { font-size: 11px; font-weight: 400; opacity: .7; }
+		.hw-widget .hw-tile-sub { font-size: 10px; font-weight: 400; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.hw-widget .hw-head { position: relative; z-index: 1; }
+		.hw-widget .hw-elec { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; gap: 0 10px; flex: none; align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.4; text-align: right; white-space: nowrap; }
+		.hw-widget .hw-elec small { font-size: 10px; font-weight: 400; opacity: .7; }
+		.hw-widget .hw-chart { position: relative; z-index: 0; height: 38px; margin: -18px -10px 0 -10px; }
+		.hw-widget .hw-chart svg { display: block; width: 100%; height: 100%; }
+		.hw-widget .hw-chart ~ .hw-chart-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 10px; opacity: .65; white-space: nowrap; }
+		.hw-widget .hw-chart-legend b { font-weight: 600; }
+		.hw-widget .hw-share { margin-top: 8px; }
+		.hw-widget .hw-share-bar, .hw-widget .hw-share-lbl { display: flex; gap: 2px; }
+		.hw-widget .hw-share-bar { height: 8px; border-radius: 4px; overflow: hidden; background: rgba(127,127,127,.15); }
+		.hw-widget .hw-share-seg { flex: 1 1 0; min-width: 0; background: #f2b705; transition: flex-grow .4s; }
+		.hw-widget .hw-share-seg.hw-share-out { background: var(--al-success-color, #43a047); }
+		.hw-widget .hw-share-l2 { opacity: .6; }
+		.hw-widget .hw-share-l3 { opacity: .8; }
+		.hw-widget .hw-share-lbl { margin-top: 2px; font-size: 10px; opacity: .7; white-space: nowrap; }
+		.hw-widget .hw-share-lbl > span { flex: 1 1 0; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+		.hw-widget .hw-share-lbl b { font-weight: 600; }
 		.hw-widget .hw-bar { height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin-top: 3px; overflow: hidden; }
 		.hw-widget .hw-bar > div { height: 100%; width: 0; background: var(--al-success-color, #4caf50); transition: width .4s; }
 		.hw-widget table.hw-phases { width: 100%; margin-top: 8px; font-size: 12px; border-collapse: collapse; }
@@ -32,9 +52,29 @@
 		.hw-widget .hw-switch { cursor: pointer; font-size: 26px; opacity: .45; flex: none; }
 		.hw-widget .hw-switch.hw-on { opacity: 1; color: var(--al-success-color, #4caf50); }
 		.hw-widget .hw-actions { margin-top: 8px; text-align: center; }
+		.hw-widget .hw-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+		.hw-widget .hw-ctl { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; font-size: 12px; line-height: 18px; white-space: nowrap; background: rgba(127,127,127,.14); cursor: pointer; -webkit-user-select: none; user-select: none; }
+		.hw-widget .hw-ctl:hover { background: rgba(127,127,127,.24); }
+		.hw-widget .hw-ctl i { font-size: 12px; opacity: .8; }
+		.hw-widget .hw-toggle .hw-if-on, .hw-widget .hw-toggle.hw-on .hw-if-off { display: none; }
+		.hw-widget .hw-toggle.hw-on .hw-if-on { display: inline; }
+		.hw-widget .hw-toggle:not(.hw-on) { opacity: .75; }
+		.hw-widget .hw-ctl > i { color: inherit !important; } /* le thème colore les icônes des span.cursor en couleur de lien */
+		.hw-widget .hw-toggle.hw-on > i { color: var(--al-success-color, #4caf50) !important; opacity: 1; }
+		.hw-widget .hw-led { flex: 1 1 100%; cursor: default; }
+		.hw-widget .hw-led:hover { background: rgba(127,127,127,.14); }
+		.hw-widget .hw-led input[type=range] { -webkit-appearance: none !important; appearance: none !important; flex: 1; min-width: 60px; width: auto; height: 6px; margin: 0; padding: 0; border: 0; border-radius: 3px; outline: none; box-shadow: none; cursor: pointer; background: linear-gradient(to right, var(--al-success-color, #4caf50) 0, var(--al-success-color, #4caf50) var(--hw-fill, 0%), rgba(127,127,127,.35) var(--hw-fill, 0%), rgba(127,127,127,.35) 100%) !important; }
+		.hw-widget .hw-led input[type=range]::-webkit-slider-runnable-track { height: 6px; border: 0; background: transparent; box-shadow: none; }
+		.hw-widget .hw-led input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; border: 2px solid #fff; background: var(--al-success-color, #4caf50); box-shadow: 0 1px 3px rgba(0,0,0,.4); cursor: pointer; }
+		.hw-widget .hw-led input[type=range]::-moz-range-track { height: 6px; border: 0; background: transparent; }
+		.hw-widget .hw-led input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--al-success-color, #4caf50); }
+		.hw-widget .hw-led input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--al-success-color, #4caf50); box-shadow: 0 1px 3px rgba(0,0,0,.4); cursor: pointer; }
+		.hw-widget .hw-led-pct { min-width: 34px; text-align: right; font-weight: 600; }
+		.hw-widget.hw-locked .hw-switch { cursor: not-allowed; }
 		.hw-widget .hw-more { display: inline-block; min-width: 16px; padding: 0 3px; text-align: center; font-size: 13px; }
 		.hw-widget .hw-popup { display: none; position: fixed; z-index: 1050; max-height: 60vh; max-width: 92vw; overflow: auto; padding: 6px 8px; border-radius: 6px; font-size: 12px; text-align: left; color: #333; background: #fff; border: 1px solid rgba(127,127,127,.4); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 		.hw-widget .hw-popup.hw-open { display: block; }
+		.hw-widget.hw-popup-open { z-index: 1040 !important; }
 		.hw-widget .hw-popup table { border-collapse: collapse; color: inherit; font-size: inherit; }
 		.hw-widget .hw-popup td { padding: 2px 6px; white-space: nowrap; background: transparent; border: 0; }
 		.hw-widget .hw-popup td:last-child { text-align: right; font-weight: 600; }
@@ -55,10 +95,15 @@
 		<div class="hw-head">
 			<img class="hw-img" src="#hw_image#" alt=""/>
 			<div class="hw-main">#hw_main#</div>
+			#hw_elec#
 			#hw_switch#
 		</div>
+		#hw_chart#
+		#hw_chart_legend#
+		#hw_share#
 		#hw_tiles#
 		#hw_phases#
+		#hw_controls#
 		#hw_actions#
 		<div class="hw-foot">#hw_foot#</div>
 		#hw_others#
@@ -78,6 +123,130 @@
 				if (isNaN(number)) return value;
 				return number.toLocaleString(undefined, {maximumFractionDigits: decimals});
 			};
+			// graphique des 10 dernières minutes : mémoire commune à tous les widgets de la page, par commande, gardée après un redessin
+			var CHART_SPAN = 600000;
+			var chartStore = window.hwChartStore = window.hwChartStore || {data: {}, loaded: {}, uid: 0};
+			var chartRecord = function(id, value) {
+				var number = parseFloat(value);
+				if (isNaN(number)) return;
+				var list = chartStore.data[id] = chartStore.data[id] || [];
+				var now = Date.now();
+				var last = list[list.length - 1];
+				if (last && now - last[0] < 1000) {
+					last[1] = number; // même valeur reçue par plusieurs widgets
+				} else {
+					list.push([now, number]);
+				}
+				while (list.length > 2 && list[1][0] < now - CHART_SPAN) list.shift(); // garde un point avant la fenêtre
+			};
+			var chartDraw = function(el) {
+				var widget = el.closest('.hw-widget');
+				var stats = widget ? widget.querySelector('.hw-chart-stats') : null;
+				var list = chartStore.data[el.getAttribute('data-hw_cmd')] || [];
+				var now = Date.now(), start = now - CHART_SPAN;
+				var points = list.slice();
+				if (points.length) points.push([now, points[points.length - 1][1]]);
+				if (points.length < 2 || points[0][0] > now - 30000) { // pas encore assez de mesures
+					el.innerHTML = '';
+					if (stats) stats.innerHTML = '';
+					return;
+				}
+				var signed = el.getAttribute('data-hw_mode') == 'power';
+				var values = points.map(function(point) { return point[1]; });
+				// valeurs en vigueur pendant la fenêtre : celles reçues dedans, plus celle qui courait à son début
+				var shown = [], weighted = 0;
+				points.forEach(function(point, i) {
+					var next = (i + 1 < points.length) ? points[i + 1][0] : now;
+					var from = Math.max(point[0], start), to = Math.min(next, now);
+					if (to <= from && !(i == points.length - 1 && point[0] >= start)) return;
+					shown.push(point[1]);
+					weighted += point[1] * Math.max(0, to - from);
+				});
+				var min = Math.min.apply(null, values.concat([0])), max = Math.max.apply(null, values.concat([0]));
+				if (max == min) max = min + 1;
+				var W = 300, H = 40;
+				var x = function(t) { return Math.max(0, (t - start) * W / CHART_SPAN).toFixed(1); };
+				var y = function(v) { return (2 + (max - v) * (H - 4) / (max - min)).toFixed(1); };
+				// courbe lissée entre deux mesures rapprochées ; après une longue période sans nouvelle valeur (débit nul,
+				// puissance stable), la valeur est tenue jusqu'au changement au lieu d'une longue diagonale
+				var line = points.map(function(point, i) {
+					if (!i) return 'M' + x(point[0]) + ' ' + y(point[1]);
+					var hold = (point[0] - points[i - 1][0] > 30000) ? 'L' + x(point[0] - 1000) + ' ' + y(points[i - 1][1]) + ' ' : '';
+					return hold + 'L' + x(point[0]) + ' ' + y(point[1]);
+				}).join(' ');
+				var zero = y(0);
+				var up = signed ? '#f2b705' : '#2196f3', down = signed ? 'var(--al-success-color, #43a047)' : up;
+				var id = el.hw_uid = el.hw_uid || ('hwc' + (++chartStore.uid));
+				var first = x(points[0][0]);
+				var fill = line + ' L' + W + ' ' + zero + ' L' + first + ' ' + zero + 'Z';
+				var stroke = ' fill="none" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"';
+				el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><defs>'
+					+ '<linearGradient id="' + id + 'u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + up + '" stop-opacity=".45"/><stop offset="1" stop-color="' + up + '" stop-opacity="0"/></linearGradient>'
+					+ '<linearGradient id="' + id + 'd" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:' + down + '" stop-opacity=".45"/><stop offset="1" style="stop-color:' + down + '" stop-opacity="0"/></linearGradient>'
+					+ '<clipPath id="' + id + 'a"><rect x="0" y="-5" width="' + W + '" height="' + (parseFloat(zero) + 5) + '"/></clipPath>'
+					+ '<clipPath id="' + id + 'b"><rect x="0" y="' + zero + '" width="' + W + '" height="' + H + '"/></clipPath></defs>'
+					+ (signed ? '<line x1="0" x2="' + W + '" y1="' + zero + '" y2="' + zero + '" stroke="rgba(127,127,127,.35)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' : '')
+					+ '<path d="' + fill + '" fill="url(#' + id + 'u)" clip-path="url(#' + id + 'a)"/><path d="' + fill + '" fill="url(#' + id + 'd)" clip-path="url(#' + id + 'b)"/>'
+					+ '<path d="' + line + '"' + stroke + ' stroke="' + up + '" clip-path="url(#' + id + 'a)"/><path d="' + line + '"' + stroke + ' style="stroke:' + down + '" clip-path="url(#' + id + 'b)"/></svg>';
+				if (stats && shown.length) {
+					var dec = parseInt(el.getAttribute('data-hw_dec')) || 0;
+					var unit = signed ? 'W' : 'L/min';
+					var avg = weighted / CHART_SPAN; // moyenne dans le temps, pas par nombre de mesures
+					stats.innerHTML = 'min <b>' + format(Math.min.apply(null, shown), dec) + '</b> · moy <b>' + format(avg, dec) + '</b> · max <b>' + format(Math.max.apply(null, shown), dec) + '</b> ' + unit;
+				}
+			};
+			var chartRedraw = function(id) {
+				document.querySelectorAll('.hw-widget .hw-chart[data-hw_cmd="' + id + '"]').forEach(chartDraw);
+			};
+			// valeur inchangée depuis data-hw_since : on la connaît depuis ce moment (ou depuis le début de la fenêtre).
+			// Point marqué « supposé », remplacé par l'historique s'il en arrive.
+			var chartSeed = function(el) {
+				var id = el.getAttribute('data-hw_cmd');
+				var list = chartStore.data[id] = chartStore.data[id] || [];
+				var since = parseInt(el.getAttribute('data-hw_since')) || 0;
+				var value = parseFloat(el.getAttribute('data-hw_value'));
+				if (!since || isNaN(value) || list.length > 1) return;
+				var start = Date.now() - CHART_SPAN;
+				var at = Math.max(since, start - 1000);
+				if (list.length && list[0][0] <= at) return;
+				list.unshift([at, value, true]);
+			};
+			// à l'ouverture : les 10 dernières minutes de l'historique Jeedom, si la commande est historisée.
+			// Sans changement pendant ces 10 minutes, le core ne renvoie rien : la valeur supposée reste alors.
+			var chartHistory = function(el) {
+				var id = el.getAttribute('data-hw_cmd');
+				if (el.getAttribute('data-hw_history') != 1 || chartStore.loaded[id] || !jeedom.history || typeof jeedom.history.get !== 'function') return;
+				chartStore.loaded[id] = true;
+				var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+				var local = function(ms) {
+					var d = new Date(ms);
+					return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+				};
+				// les dates de l'historique sont l'heure du serveur comptée comme UTC
+				var offset = (typeof jeeFrontEnd !== 'undefined' && jeeFrontEnd.serverTZoffsetMin != null) ? jeeFrontEnd.serverTZoffsetMin : -new Date().getTimezoneOffset();
+				jeedom.history.get({
+					global: false,
+					noDisplayError: true,
+					cmd_id: id,
+					dateStart: local(Date.now() - CHART_SPAN - 60000),
+					dateEnd: local(Date.now()),
+					addFirstPreviousValue: true,
+					success: function(result) {
+						if (!result || !Array.isArray(result.data)) return;
+						var list = chartStore.data[id] || [];
+						var live = list.filter(function(point) { return !point[2]; });
+						var firstLive = live.length ? live[0][0] : Infinity;
+						var old = result.data.map(function(point) { return [point[0] - offset * 60000, parseFloat(point[1])]; }).filter(function(point) {
+							return !isNaN(point[1]) && point[0] < firstLive;
+						});
+						if (!old.length) return; // rien dans la fenêtre : la valeur supposée reste
+						var start = Date.now() - CHART_SPAN;
+						while (old.length > 1 && old[1][0] < start) old.shift(); // un seul point avant la fenêtre (valeur précédente)
+						chartStore.data[id] = old.concat(live);
+						chartRedraw(id);
+					}
+				});
+			};
 			var apply = function(el, value) {
 				var root = el.closest('.hw-widget');
 				var kind = el.getAttribute('data-hw_kind');
@@ -90,14 +259,50 @@
 					case 'switch':
 						el.classList.toggle('hw-on', number == 1);
 						break;
+					case 'toggle': // bouton à deux états des réglages (verrouillage, cloud, API v1)
+						el.classList.toggle('hw-on', number == 1);
+						if (el.getAttribute('data-hw_rootclass')) root.classList.toggle(el.getAttribute('data-hw_rootclass'), number == 1);
+						break;
+					case 'led': // curseur de luminosité, en % quelle que soit l'échelle de l'équipement
+						if (el.hw_dragging || isNaN(number)) break;
+						el.value = number;
+						el.style.setProperty('--hw-fill', (number * 100 / (parseInt(el.max) || 100)) + '%'); // partie remplie du curseur
+						el.parentNode.querySelector('.hw-led-pct').textContent = Math.round(number * 100 / (parseInt(el.max) || 100)) + ' %';
+						break;
 					case 'bar':
 						el.style.width = Math.max(0, Math.min(100, number || 0)) + '%';
 						break;
 					case 'text':
 						el.textContent = (value === '' || value === null || value === undefined) ? '—' : value;
 						break;
+					case 'share': // part de chaque phase : on recalcule toute la barre à chaque valeur
+						el.hw_power = number;
+						var bar = el.closest('.hw-share');
+						var segs = bar.querySelectorAll('.hw-share-seg');
+						var labs = bar.querySelectorAll('.hw-share-lbl > span');
+						var total = 0;
+						segs.forEach(function(seg) { total += Math.abs(seg.hw_power || 0); });
+						segs.forEach(function(seg, i) {
+							var part = total ? Math.abs(seg.hw_power || 0) * 100 / total : 0;
+							seg.style.flexGrow = total ? Math.max(part, 0.5) : 1;
+							seg.classList.toggle('hw-share-out', (seg.hw_power || 0) < 0);
+							if (labs[i]) {
+								labs[i].style.flexGrow = Math.max(part, 22); // libellés lisibles même pour une petite part
+								labs[i].querySelector('b').textContent = total ? Math.round(part) + ' %' : '—';
+							}
+						});
+						break;
+					case 'chart':
+						chartRecord(el.getAttribute('data-hw_cmd'), value);
+						chartDraw(el);
+						break;
+					case 'flow': // débit d'eau : en bleu quand l'eau coule
+						root.classList.toggle('hw-flowing', number > 0);
+						el.textContent = format(value, parseInt(el.getAttribute('data-hw_dec')) || 0);
+						break;
 					case 'power': // négatif = injection : valeur absolue, le libellé et la couleur changent
 						root.classList.toggle('hw-export', number < 0);
+						root.classList.toggle('hw-import', number > 0);
 						el.textContent = format(isNaN(number) ? value : Math.abs(number), 0);
 						break;
 					default:
@@ -119,12 +324,81 @@
 					});
 				});
 			});
+			var chartEl = root.querySelector('.hw-chart');
+			if (chartEl) {
+				root.classList.add('hw-has-chart');
+				chartSeed(chartEl);
+				chartDraw(chartEl);
+				chartHistory(chartEl);
+				// la fenêtre glisse même sans nouvelle valeur (débit nul, puissance stable)
+				var chartTimer = setInterval(function() {
+					if (!document.body.contains(chartEl)) {
+						clearInterval(chartTimer);
+						return;
+					}
+					chartDraw(chartEl);
+				}, 10000);
+			}
+			// hauteur auto : le widget suit son contenu (graphique, réglages, valeurs qui arrivent après coup...).
+			// Une seule file pour tous les widgets HomeWizard de la page, traitée 200 ms après le dernier changement :
+			// la grille n'est recalculée qu'une fois, même au chargement du dashboard complet.
+			// Pas en mode édition, où la taille se règle à la main ; option « Hauteur fixe » sur l'équipement pour garder celle-ci.
+			if (root.getAttribute('data-hw_autoheight') == '1') {
+				var queue = window.hwAutoHeight = window.hwAutoHeight || {tiles: [], timer: null};
+				var fit = function() {
+					var tiles = queue.tiles;
+					queue.tiles = [];
+					if (typeof jeedomUI !== 'undefined' && jeedomUI.isEditing) return; // dashboard et vues
+					if (typeof jeeFrontEnd !== 'undefined' && jeeFrontEnd.planEditOption && jeeFrontEnd.planEditOption.state) return; // designs
+					var containers = [];
+					tiles.forEach(function(tile) {
+						if (!document.body.contains(tile) || !tile.offsetParent) return; // retiré ou masqué
+						var body = tile.querySelector('.hw-body');
+						var needed = Math.ceil(body.getBoundingClientRect().bottom - tile.getBoundingClientRect().top) + 4;
+						if (Math.abs(tile.offsetHeight - needed) <= 1) return; // déjà à la bonne taille
+						// hauteur exacte, sans l'arrondir au pas de la grille : un pas entier de vide restait sinon sous le pied
+						tile.style.height = needed + 'px';
+						var container = tile.closest('.div_displayEquipement');
+						if (container && containers.indexOf(container) == -1) containers.push(container);
+					});
+					if (typeof Packery !== 'undefined') {
+						containers.forEach(function(container) {
+							var grid = Packery.data(container);
+							if (grid) grid.layout();
+						});
+					}
+				};
+				var schedule = function() {
+					if (queue.tiles.indexOf(root) == -1) queue.tiles.push(root);
+					clearTimeout(queue.timer);
+					queue.timer = setTimeout(fit, 200);
+				};
+				schedule();
+				if (typeof ResizeObserver !== 'undefined') {
+					var observer = new ResizeObserver(function() {
+						if (!document.body.contains(root)) { // widget redessiné
+							observer.disconnect();
+							return;
+						}
+						schedule();
+					});
+					observer.observe(root.querySelector('.hw-body'));
+					observer.observe(root); // le core remet la hauteur de la grille quand il repositionne tous les widgets
+				}
+			}
 			var more = root.querySelector('.hw-more');
 			var popup = root.querySelector('.hw-popup');
 			if (more && popup) {
+				// popup ouvert : le widget passe au-dessus des widgets voisins, sinon ceux placés après lui dans la page
+				// recouvraient le popup
+				var openPopup = function(state) {
+					popup.classList.toggle('hw-open', state);
+					root.classList.toggle('hw-popup-open', state);
+					return state;
+				};
 				more.addEventListener('click', function(event) {
 					event.stopPropagation();
-					if (popup.classList.toggle('hw-open')) { // sous le bouton, sans sortir de l'écran
+					if (openPopup(!popup.classList.contains('hw-open'))) { // sous le bouton, sans sortir de l'écran
 						var style = window.getComputedStyle(root); // mêmes couleurs que le widget, quel que soit le thème
 						if (style.backgroundColor && style.backgroundColor != 'transparent' && style.backgroundColor.indexOf('rgba(0, 0, 0, 0)') == -1) {
 							popup.style.backgroundColor = style.backgroundColor;
@@ -136,6 +410,8 @@
 					}
 				});
 				popup.addEventListener('click', function(event) {
+					// valeur historisée : le clic remonte jusqu'au core, qui ouvre l'historique, et le popup se ferme
+					if (event.target.closest('.history[data-cmd_id]')) return;
 					event.stopPropagation();
 				});
 				var close = function() {
@@ -144,7 +420,7 @@
 						window.removeEventListener('scroll', close, true);
 						return;
 					}
-					popup.classList.remove('hw-open');
+					openPopup(false);
 				};
 				document.addEventListener('click', close);
 				window.addEventListener('scroll', close, true);
@@ -235,9 +511,34 @@
 				event.preventDefault();
 				run(id);
 			}, true);
+			// réglages compacts : bouton à deux états, bouton simple, curseur de luminosité
+			root.querySelectorAll('.hw-toggle').forEach(function(el) {
+				el.addEventListener('click', function() {
+					run(el.classList.contains('hw-on') ? el.getAttribute('data-hw_off') : el.getAttribute('data-hw_on'));
+				});
+			});
+			root.querySelectorAll('.hw-button').forEach(function(el) {
+				el.addEventListener('click', function() {
+					run(el.getAttribute('data-hw_action'));
+				});
+			});
+			root.querySelectorAll('.hw-led input').forEach(function(el) {
+				var pct = el.parentNode.querySelector('.hw-led-pct');
+				el.addEventListener('input', function() {
+					el.hw_dragging = true;
+					el.style.setProperty('--hw-fill', (el.value * 100 / (parseInt(el.max) || 100)) + '%');
+					pct.textContent = Math.round(el.value * 100 / (parseInt(el.max) || 100)) + ' %';
+				});
+				el.addEventListener('change', function() {
+					el.hw_dragging = false;
+					if (jeedom.cmd.disableExecute) return;
+					jeedom.cmd.execute({id: el.getAttribute('data-hw_action'), value: {slider: parseInt(el.value)}});
+				});
+			});
 			var button = root.querySelector('.hw-switch');
 			if (button) {
 				button.addEventListener('click', function() {
+					if (root.classList.contains('hw-locked')) return; // prise verrouillée : elle reste allumée
 					run(button.classList.contains('hw-on') ? button.getAttribute('data-hw_off') : button.getAttribute('data-hw_on'));
 				});
 			}

@@ -1242,6 +1242,12 @@ class HomeWizard extends eqLogic {
 				return __("Redémarrer l'équipement ? Il sera indisponible quelques secondes.", __FILE__);
 			case 'action_power_off':
 				return __("Eteindre la prise ? L'appareil branché dessus ne sera plus alimenté.", __FILE__);
+			case 'action_cloud_on':
+				return __("Activer le cloud ? L'équipement se connectera au cloud HomeWizard, l'application HomeWizard Energy en recevra les données.", __FILE__);
+			case 'action_lock':
+				return __("Verrouiller la prise ? Elle restera allumée : ni son bouton ni Jeedom ne pourront l'éteindre.", __FILE__);
+			case 'action_unlock':
+				return __("Déverrouiller la prise ? Son bouton et Jeedom pourront de nouveau l'éteindre.", __FILE__);
 		}
 		return str_replace('%s', $_cmd->getName(), __("Exécuter « %s » ?", __FILE__));
 	}
@@ -1278,7 +1284,7 @@ class HomeWizard extends eqLogic {
 			$main = '<div class="hw-main-value">'.$span($power, $signed?'power':'number').' <small>W</small></div>';
 			$main .= '<div class="hw-main-label">'.($signed?'<span class="hw-lbl-import">'.__("Soutirage", __FILE__).'</span><span class="hw-lbl-export">'.__("Injection", __FILE__).'</span>':__("Puissance", __FILE__)).'</div>';
 		} elseif (is_object($water)) {
-			$main = '<div class="hw-main-value">'.$span($water, 'number', 1).' <small>L/min</small></div><div class="hw-main-label">'.__("Débit", __FILE__).'</div>';
+			$main = '<div class="hw-main-value">'.$span($water, 'flow', 1).' <small>L/min</small></div><div class="hw-main-label">'.__("Débit", __FILE__).'</div>';
 		} else {
 			$main = '<div class="hw-main-label">'.__("En attente de valeurs", __FILE__).'</div>';
 		}
@@ -1291,6 +1297,50 @@ class HomeWizard extends eqLogic {
 		if (is_object($state) && is_object($on) && is_object($off)) {
 			$switch = '<i class="fas fa-power-off hw-switch" data-hw_cmd="'.$state->getId().'" data-hw_kind="switch" data-hw_value="'.htmlspecialchars((string)$state->execCmd(), ENT_QUOTES, 'UTF-8').'" data-hw_on="'.$on->getId().'" data-hw_off="'.$off->getId().'" title="'.__("Allumer / Eteindre", __FILE__).'"></i>';
 		}
+
+		// réglages courants en commandes compactes : un bouton à deux états par paire marche/arrêt (verrouillage de la prise,
+		// cloud), un curseur pour la led, des boutons Identifier et Redémarrer. Seulement pour les commandes action
+		// visibles ; celles reprises ici ne sont plus affichées avec leur widget Jeedom. Le curseur prend sa propre ligne.
+		$controls = '';
+		$used = [];
+		$visibleAction = function($logical) {
+			$action = $this->getCmd('action', $logical);
+			return (is_object($action) && $action->getIsVisible() == 1) ? $action : null;
+		};
+		$value = function($cmd) {
+			return htmlspecialchars((string)$cmd->execCmd(), ENT_QUOTES, 'UTF-8');
+		};
+		foreach([
+			['switch_lock', 'action_lock', 'action_unlock', 'fa-lock', 'fa-lock-open', __("Verrouillée", __FILE__), __("Déverrouillée", __FILE__), __("Verrouillée : la prise reste allumée, ni son bouton ni Jeedom ne peuvent l'éteindre. Cliquer pour changer.", __FILE__), 'hw-locked'],
+			['cloud_enabled', 'action_cloud_on', 'action_cloud_off', 'fa-cloud', 'fa-cloud', __("Cloud", __FILE__), __("Cloud coupé", __FILE__), __("Connexion au cloud HomeWizard (application HomeWizard Energy). Cliquer pour changer.", __FILE__), ''],
+		] as $def) {
+			$info = $find($def[0]);
+			$onCmd = $visibleAction($def[1]);
+			$offCmd = $visibleAction($def[2]);
+			if (!is_object($info) || !is_object($onCmd) || !is_object($offCmd)) continue;
+			$used[] = $def[1];
+			$used[] = $def[2];
+			$controls .= '<span class="hw-ctl hw-toggle cursor" data-hw_cmd="'.$info->getId().'" data-hw_kind="toggle" data-hw_value="'.$value($info).'" data-hw_on="'.$onCmd->getId().'" data-hw_off="'.$offCmd->getId().'"'.($def[8]?' data-hw_rootclass="'.$def[8].'"':'').' title="'.htmlspecialchars($def[7], ENT_QUOTES, 'UTF-8').'">'
+				.'<i class="fas '.$def[3].' hw-if-on"></i><i class="fas '.$def[4].' hw-if-off"></i><span class="hw-if-on">'.$def[5].'</span><span class="hw-if-off">'.$def[6].'</span></span>';
+		}
+		foreach([['action_identify', 'fa-bullseye', __("Identifier", __FILE__), __("Fait clignoter la led de l'équipement pour le repérer", __FILE__)], ['action_reboot', 'fa-redo', __("Redémarrer", __FILE__), __("Redémarrer l'équipement", __FILE__)]] as $def) {
+			$action = $visibleAction($def[0]);
+			if (!is_object($action)) continue;
+			$used[] = $def[0];
+			$controls .= '<span class="hw-ctl hw-button cursor" data-hw_action="'.$action->getId().'" title="'.htmlspecialchars($def[3], ENT_QUOTES, 'UTF-8').'"><i class="fas '.$def[1].'"></i><span>'.$def[2].'</span></span>';
+		}
+		foreach([['status_led_brightness_pct', 'action_status_led_brightness'], ['brightness', 'action_brightness']] as $def) {
+			$info = $find($def[0]);
+			$slider = $visibleAction($def[1]);
+			if (!is_object($info) || !is_object($slider)) continue;
+			$used[] = $def[1];
+			$max = intval($slider->getConfiguration('maxValue', 100)) ?: 100;
+			$controls .= '<span class="hw-ctl hw-led" title="'.(($def[0] == 'brightness')?__("Luminosité de l'anneau", __FILE__):__("Luminosité de la led", __FILE__)).'"><i class="fas fa-sun"></i>'
+				.'<input type="range" data-role="none" min="0" max="'.$max.'" step="1" data-hw_cmd="'.$info->getId().'" data-hw_kind="led" data-hw_value="'.$value($info).'" data-hw_action="'.$slider->getId().'"/>'
+				.'<span class="hw-led-pct"></span></span>';
+			break;
+		}
+		if ($controls != '') $controls = '<div class="hw-controls">'.$controls.'</div>';
 
 		// tuiles
 		$tiles = '';
@@ -1310,10 +1360,19 @@ class HomeWizard extends eqLogic {
 		if (is_object($cmd) && is_object($find(['tariff', 'active_tariff']))) $tiles .= $tile(__("Tarif", __FILE__), $span($cmd, 'text'));
 		$cmd = $find(['batteries_mode']);
 		if (is_object($cmd)) $tiles .= $tile(__("Batteries", __FILE__), $span($cmd, 'text'));
+		// tarif capacitaire (Belgique) : moyenne du quart d'heure en cours et pic du mois
+		$cmd = $find('average_power_15m_w');
+		if (is_object($cmd)) $tiles .= $tile(__("Moyenne ¼ h", __FILE__), $span($cmd).' <small>W</small>');
+		$cmd = $find('monthly_power_peak_w');
+		if (is_object($cmd)) {
+			$when = $find('monthly_power_peak_timestamp');
+			$tiles .= $tile(__("Pic du mois", __FILE__), $span($cmd).' <small>W</small>'.(is_object($when)?'<div class="hw-tile-sub">'.$span($when, 'text').'</div>':''));
+		}
 		if ($tiles != '') $tiles = '<div class="hw-tiles">'.$tiles.'</div>';
 
 		// phases (seulement s'il y en a plusieurs)
 		$phases = '';
+		$share = '';
 		if (is_object($find(['power_l2_w', 'active_power_l2_w']))) {
 			foreach([1, 2, 3] as $phase) {
 				$row = '';
@@ -1324,16 +1383,55 @@ class HomeWizard extends eqLogic {
 				$phases .= '<tr><td>L'.$phase.'</td>'.$row.'</tr>';
 			}
 			$phases = '<table class="hw-phases">'.$phases.'</table>';
+			// part de chaque phase dans le total (en valeur absolue) : jaune si elle soutire, vert si elle injecte
+			$segments = '';
+			$labels = '';
+			foreach([1, 2, 3] as $phase) {
+				$cmd = $find(['power_l'.$phase.'_w', 'active_power_l'.$phase.'_w']);
+				if (!is_object($cmd)) {
+					$segments = '';
+					break;
+				}
+				$segments .= '<div class="hw-share-seg hw-share-l'.$phase.'" data-hw_cmd="'.$cmd->getId().'" data-hw_kind="share" data-hw_value="'.$value($cmd).'"></div>';
+				$labels .= '<span>L'.$phase.' · <b></b></span>';
+			}
+			if ($segments != '') $share = '<div class="hw-share" title="'.__("Part de chaque phase dans la puissance totale", __FILE__).'"><div class="hw-share-bar">'.$segments.'</div><div class="hw-share-lbl">'.$labels.'</div></div>';
+		}
+		// grandeurs électriques sur une ligne : tension et courant en monophasé (en triphasé ils sont dans le tableau des phases),
+		// fréquence et facteur de puissance quand l'équipement les donne
+		$elec = [];
+		if ($phases == '') {
+			$elec[] = [__("Tension", __FILE__), ['voltage_l1_v', 'voltage_v', 'active_voltage_v', 'active_voltage_l1_v'], 'V', 0, ''];
+			$elec[] = [__("Courant", __FILE__), ['current_a', 'current_l1_a', 'active_current_a', 'active_current_l1_a'], 'A', 2, ''];
+		}
+		$elec[] = [__("Fréquence", __FILE__), ['frequency_hz', 'active_frequency_hz'], 'Hz', 2, ''];
+		$elec[] = [__("Facteur de puissance", __FILE__), ['power_factor', 'active_power_factor'], '', 2, 'cos φ '];
+		$line = '';
+		foreach($elec as $item) {
+			$cmd = $find($item[1]);
+			if (!is_object($cmd)) continue;
+			$line .= '<span title="'.$item[0].'">'.$item[4].$span($cmd, 'number', $item[3]).($item[2]?' <small>'.$item[2].'</small>':'').'</span>';
+		}
+		$elecLine = ($line != '') ? '<div class="hw-elec">'.$line.'</div>' : '';
+		// graphique des 10 dernières minutes de la mesure principale, en fond sous la valeur
+		// (signé : jaune au-dessus de zéro, vert en dessous ; débit d'eau en bleu)
+		$chart = '';
+		$chartLegend = '';
+		$chartCmd = is_object($power) ? $power : $water;
+		if (is_object($chartCmd) && $this->getConfiguration('hwNoChart', 0) != 1) {
+			$history = ($chartCmd->getIsHistorized() == 1);
+			$chart = '<div class="hw-chart'.($history?' history cursor':'').'" data-cmd_id="'.$chartCmd->getId().'" data-hw_cmd="'.$chartCmd->getId().'" data-hw_kind="chart" data-hw_value="'.$value($chartCmd).'" data-hw_history="'.($history?1:0).'" data-hw_mode="'.(is_object($power)?'power':'water').'" data-hw_dec="'.(is_object($power)?0:1).'" data-hw_since="'.((strtotime($chartCmd->getValueDate()) ?: 0) * 1000).'"></div>';
+			$chartLegend = '<div class="hw-chart-legend"><span>10 min</span><span class="hw-chart-stats"></span></div>';
 		}
 
 		// pied : en ligne, wifi, API
 		$foot = '';
 		$cmd = $find('online');
-		if (is_object($cmd)) $foot .= '<span><span class="hw-dot" data-hw_cmd="'.$cmd->getId().'" data-hw_kind="online" data-hw_value="'.htmlspecialchars((string)$cmd->execCmd(), ENT_QUOTES, 'UTF-8').'"></span> <span class="hw-lbl-online">'.__("En ligne", __FILE__).'</span><span class="hw-lbl-offline">'.__("Hors ligne", __FILE__).'</span></span>';
+		if (is_object($cmd)) $foot .= '<span'.(($cmd->getIsHistorized() == 1)?' class="history cursor" data-cmd_id="'.$cmd->getId().'"':'').'><span class="hw-dot" data-hw_cmd="'.$cmd->getId().'" data-hw_kind="online" data-hw_value="'.htmlspecialchars((string)$cmd->execCmd(), ENT_QUOTES, 'UTF-8').'"></span> <span class="hw-lbl-online">'.__("En ligne", __FILE__).'</span><span class="hw-lbl-offline">'.__("Hors ligne", __FILE__).'</span></span>';
 		$cmd = $find('wifi_strength');
 		if (is_object($cmd)) $foot .= '<span><i class="fas fa-wifi"></i> '.$span($cmd).' %</span>';
 		// toutes les autres commandes info visibles : dans un popup ouvert par un bouton du pied
-		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$tiles.$phases.$foot, $shown);
+		preg_match_all('/data-hw_cmd="(\d+)"/', $main.$switch.$elecLine.$chart.$tiles.$phases.$controls.$foot, $shown);
 		$others = '';
 		foreach($this->getCmd('info', null, true) as $cmd) {
 			if (in_array($cmd->getId(), $shown[1])) continue;
@@ -1352,17 +1450,32 @@ class HomeWizard extends eqLogic {
 		$replace['#hw_switch#'] = $switch;
 		$replace['#hw_tiles#'] = $tiles;
 		$replace['#hw_phases#'] = $phases;
+		$replace['#hw_elec#'] = $elecLine;
+		$replace['#hw_controls#'] = $controls;
+		// hauteur : suit le contenu, sauf si l'utilisateur a choisi de garder celle du mode édition
+		$autoHeight = ($this->getConfiguration('fixedHeight', 0) != 1);
+		$replace['#hw_autoheight#'] = ($autoHeight) ? '1' : '0';
+		if ($autoHeight) $replace['#height#'] = 'auto';
+		$replace['#hw_chart#'] = $chart;
+		$replace['#hw_chart_legend#'] = $chartLegend;
+		$replace['#hw_share#'] = $share;
 		// les autres commandes action visibles (réglages, identifier, batteries...) gardent leur widget Jeedom
 		$actions = '';
 		foreach($this->getCmd('action', null, true) as $cmd) {
 			if (in_array($cmd->getLogicalId(), ['action_power_on', 'action_power_off']) && $switch != '') continue;
+			if (in_array($cmd->getLogicalId(), $used)) continue;
+			if (in_array($cmd->getLogicalId(), ['action_api_v1_on', 'action_api_v1_off'])) continue; // réglage de l'équipement, pas du widget
 			$actions .= $cmd->toHtml($_version, '');
 		}
 		if ($actions != '') $actions = '<div class="hw-actions">'.$actions.'</div>';
 		// actions à confirmer : le widget pose la question avec un message propre à chaque commande
-		$confirm = ['cancel'=>__("Annuler", __FILE__), 'ok'=>__("Confirmer", __FILE__), 'cmds'=>new stdClass()];
+		$confirm = ['cancel'=>__("Annuler", __FILE__), 'ok'=>__("Confirmer", __FILE__), 'history'=>__("Historique", __FILE__), 'cmds'=>new stdClass()];
+		// dans le widget, ces réglages demandent toujours confirmation, même sans "Confirmer l'action" cochée
+		$alwaysConfirm = ['action_lock', 'action_unlock', 'action_cloud_on', 'action_cloud_off', 'action_reboot'];
 		foreach($this->getCmd('action') as $cmd) {
-			if ($cmd->getConfiguration('actionConfirm') == 1) $confirm['cmds']->{$cmd->getId()} = self::confirmMessage($cmd);
+			if ($cmd->getConfiguration('actionConfirm') == 1 || (in_array($cmd->getLogicalId(), $alwaysConfirm) && in_array($cmd->getLogicalId(), $used))) {
+				$confirm['cmds']->{$cmd->getId()} = self::confirmMessage($cmd);
+			}
 		}
 		$replace['#hw_confirm#'] = htmlspecialchars(json_encode($confirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 

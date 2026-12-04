@@ -245,6 +245,13 @@ class Discovery {
 		for (const part of this.parts) {part.stop();}
 	}
 
+	// nouvelle requête mDNS sur les sockets déjà ouverts (un équipement peut ne pas avoir répondu à la première)
+	query() {
+		for (const part of this.parts) {
+			if (part.mdns) {part.start();}
+		}
+	}
+
 	on(event, callback) {
 		for (const part of this.parts) {part.on(event, callback);}
 	}
