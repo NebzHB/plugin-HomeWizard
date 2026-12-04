@@ -11,8 +11,7 @@
 		.hw-widget .hw-lbl-export, .hw-widget.hw-export .hw-lbl-import { display: none; }
 		.hw-widget.hw-export .hw-lbl-export { display: inline; }
 		.hw-widget.hw-export .hw-main-value { color: var(--al-success-color, #4caf50); }
-		.hw-widget.hw-import .hw-main-value { color: #b58900; } /* jaune du graphique, assombri pour rester lisible sur fond clair */
-		body[data-theme$="Dark"] .hw-widget.hw-import .hw-main-value { color: #f2b705; }
+		.hw-widget.hw-import .hw-main-value { color: #f2b705; } /* même jaune que la courbe */
 		.hw-widget .hw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 		.hw-widget .hw-tile { border-radius: 6px; padding: 4px 8px; background: rgba(127,127,127,.12); min-width: 0; }
 		.hw-widget .hw-tile-label { font-size: 11px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -26,7 +25,6 @@
 		.hw-widget .hw-chart svg { display: block; width: 100%; height: 100%; }
 		.hw-widget .hw-chart ~ .hw-chart-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 10px; opacity: .65; white-space: nowrap; }
 		.hw-widget .hw-chart-legend b { font-weight: 600; }
-		.hw-widget.hw-has-chart .hw-main-value, .hw-widget.hw-has-chart .hw-main-label, .hw-widget.hw-has-chart .hw-elec { text-shadow: 0 0 6px var(--hw-bg, #fff), 0 0 3px var(--hw-bg, #fff), 0 0 1px var(--hw-bg, #fff); }
 		.hw-widget .hw-bar { height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin-top: 3px; overflow: hidden; }
 		.hw-widget .hw-bar > div { height: 100%; width: 0; background: var(--al-success-color, #4caf50); transition: width .4s; }
 		.hw-widget table.hw-phases { width: 100%; margin-top: 8px; font-size: 12px; border-collapse: collapse; }
@@ -280,10 +278,6 @@
 			var chartEl = root.querySelector('.hw-chart');
 			if (chartEl) {
 				root.classList.add('hw-has-chart');
-				// halo de la couleur du widget autour des valeurs posées sur le graphique
-				var rootStyle = window.getComputedStyle(root);
-				var bg = (rootStyle.backgroundColor || '').match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+%?))?/);
-				if (bg && !(bg[4] !== undefined && parseFloat(bg[4]) == 0)) root.style.setProperty('--hw-bg', 'rgb(' + bg[1] + ', ' + bg[2] + ', ' + bg[3] + ')');
 				chartSeed(chartEl);
 				chartDraw(chartEl);
 				chartHistory(chartEl);
