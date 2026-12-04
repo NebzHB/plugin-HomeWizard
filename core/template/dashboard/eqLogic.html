@@ -132,7 +132,7 @@
 				var now = Date.now(), start = now - CHART_SPAN;
 				var points = list.slice();
 				if (points.length) points.push([now, points[points.length - 1][1]]);
-				if (points.length < 3) { // pas encore assez de mesures
+				if (points.length < 2 || points[0][0] > now - 30000) { // pas encore assez de mesures
 					el.innerHTML = '';
 					if (stats) stats.innerHTML = '';
 					return;
@@ -170,7 +170,21 @@
 			var chartRedraw = function(id) {
 				document.querySelectorAll('.hw-widget .hw-chart[data-hw_cmd="' + id + '"]').forEach(chartDraw);
 			};
-			// à l'ouverture : les 10 dernières minutes de l'historique Jeedom, si la commande est historisée
+			// valeur inchangée depuis data-hw_since : on la connaît depuis ce moment (ou depuis le début de la fenêtre).
+			// Point marqué « supposé », remplacé par l'historique s'il en arrive.
+			var chartSeed = function(el) {
+				var id = el.getAttribute('data-hw_cmd');
+				var list = chartStore.data[id] = chartStore.data[id] || [];
+				var since = parseInt(el.getAttribute('data-hw_since')) || 0;
+				var value = parseFloat(el.getAttribute('data-hw_value'));
+				if (!since || isNaN(value) || list.length > 1) return;
+				var start = Date.now() - CHART_SPAN;
+				var at = Math.max(since, start - 1000);
+				if (list.length && list[0][0] <= at) return;
+				list.unshift([at, value, true]);
+			};
+			// à l'ouverture : les 10 dernières minutes de l'historique Jeedom, si la commande est historisée.
+			// Sans changement pendant ces 10 minutes, le core ne renvoie rien : la valeur supposée reste alors.
 			var chartHistory = function(el) {
 				var id = el.getAttribute('data-hw_cmd');
 				if (el.getAttribute('data-hw_history') != 1 || chartStore.loaded[id] || !jeedom.history || typeof jeedom.history.get !== 'function') return;
@@ -192,11 +206,15 @@
 					success: function(result) {
 						if (!result || !Array.isArray(result.data)) return;
 						var list = chartStore.data[id] || [];
-						var firstLive = list.length ? list[0][0] : Infinity;
+						var live = list.filter(function(point) { return !point[2]; });
+						var firstLive = live.length ? live[0][0] : Infinity;
 						var old = result.data.map(function(point) { return [point[0] - offset * 60000, parseFloat(point[1])]; }).filter(function(point) {
-							return !isNaN(point[1]) && point[0] < firstLive && point[0] > Date.now() - CHART_SPAN - 3600000;
+							return !isNaN(point[1]) && point[0] < firstLive;
 						});
-						chartStore.data[id] = old.concat(list);
+						if (!old.length) return; // rien dans la fenêtre : la valeur supposée reste
+						var start = Date.now() - CHART_SPAN;
+						while (old.length > 1 && old[1][0] < start) old.shift(); // un seul point avant la fenêtre (valeur précédente)
+						chartStore.data[id] = old.concat(live);
 						chartRedraw(id);
 					}
 				});
@@ -263,6 +281,8 @@
 				var rootStyle = window.getComputedStyle(root);
 				var bg = (rootStyle.backgroundColor || '').match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+%?))?/);
 				if (bg && !(bg[4] !== undefined && parseFloat(bg[4]) == 0)) root.style.setProperty('--hw-bg', 'rgb(' + bg[1] + ', ' + bg[2] + ', ' + bg[3] + ')');
+				chartSeed(chartEl);
+				chartDraw(chartEl);
 				chartHistory(chartEl);
 				// la fenêtre glisse même sans nouvelle valeur (débit nul, puissance stable)
 				var chartTimer = setInterval(function() {
@@ -284,17 +304,14 @@
 					queue.tiles = [];
 					if (typeof jeedomUI !== 'undefined' && jeedomUI.isEditing) return; // dashboard et vues
 					if (typeof jeeFrontEnd !== 'undefined' && jeeFrontEnd.planEditOption && jeeFrontEnd.planEditOption.state) return; // designs
-					var step = (typeof jeedom !== 'undefined' && jeedom.theme) ? parseInt(jeedom.theme['widget::step::height']) || 10 : 10;
 					var containers = [];
 					tiles.forEach(function(tile) {
 						if (!document.body.contains(tile) || !tile.offsetParent) return; // retiré ou masqué
 						var body = tile.querySelector('.hw-body');
 						var needed = Math.ceil(body.getBoundingClientRect().bottom - tile.getBoundingClientRect().top) + 4;
-						if (needed <= tile.clientHeight && tile.clientHeight - needed <= step + 10) return; // déjà à la bonne taille
+						if (Math.abs(tile.offsetHeight - needed) <= 1) return; // déjà à la bonne taille
+						// hauteur exacte, sans l'arrondir au pas de la grille : un pas entier de vide restait sinon sous le pied
 						tile.style.height = needed + 'px';
-						if (typeof jeedomUtils !== 'undefined' && typeof jeedomUtils.positionEqLogic === 'function') {
-							jeedomUtils.positionEqLogic(tile.getAttribute('data-eqLogic_id'), false); // arrondi au pas de la grille
-						}
 						var container = tile.closest('.div_displayEquipement');
 						if (container && containers.indexOf(container) == -1) containers.push(container);
 					});
@@ -320,6 +337,7 @@
 						schedule();
 					});
 					observer.observe(root.querySelector('.hw-body'));
+					observer.observe(root); // le core remet la hauteur de la grille quand il repositionne tous les widgets
 				}
 			}
 			var more = root.querySelector('.hw-more');

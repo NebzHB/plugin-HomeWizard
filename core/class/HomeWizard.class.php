@@ -1407,7 +1407,7 @@ class HomeWizard extends eqLogic {
 		$chartCmd = is_object($power) ? $power : $water;
 		if (is_object($chartCmd) && $this->getConfiguration('hwNoChart', 0) != 1) {
 			$history = ($chartCmd->getIsHistorized() == 1);
-			$chart = '<div class="hw-chart'.($history?' history cursor':'').'" data-cmd_id="'.$chartCmd->getId().'" data-hw_cmd="'.$chartCmd->getId().'" data-hw_kind="chart" data-hw_value="'.$value($chartCmd).'" data-hw_history="'.($history?1:0).'" data-hw_mode="'.(is_object($power)?'power':'water').'" data-hw_dec="'.(is_object($power)?0:1).'"></div>';
+			$chart = '<div class="hw-chart'.($history?' history cursor':'').'" data-cmd_id="'.$chartCmd->getId().'" data-hw_cmd="'.$chartCmd->getId().'" data-hw_kind="chart" data-hw_value="'.$value($chartCmd).'" data-hw_history="'.($history?1:0).'" data-hw_mode="'.(is_object($power)?'power':'water').'" data-hw_dec="'.(is_object($power)?0:1).'" data-hw_since="'.((strtotime($chartCmd->getValueDate()) ?: 0) * 1000).'"></div>';
 			$chartLegend = '<div class="hw-chart-legend"><span>10 min</span><span class="hw-chart-stats"></span></div>';
 		}
 
