@@ -101,6 +101,7 @@ const myCommands = {};
 /** Stop the server **/
 myCommands.stop = function(req, res) {
 	Logger.log("Recu de jeedom: Demande d'arret",LogType.INFO);
+	stopRequeries();
 	discovery.stop();
 	for(const p in pairings) {
 		if (hasOwnProperty.call(pairings,p)) {pairings[p].abort();}
@@ -882,11 +883,37 @@ function startWebSocket(index) {
 	}, webSocketFallbackDelay);
 }
 
+// Un équipement peut ne pas répondre à la requête mDNS du démarrage (réponse perdue, équipement en veille sur le wifi) :
+// il n'était alors retrouvé qu'à sa prochaine annonce spontanée (rebranchement, reconnexion wifi). On redemande après
+// 3 s, 10 s et 30 s, puis toutes les 5 minutes. Les équipements déjà connus ne sont pas retransmis (réponses en cache).
+const requeryDelays = [3000, 10000, 30000];
+const requeryInterval = 300000;
+let requeryTimers = [];
+let requeryRepeat = null;
+function stopRequeries() {
+	requeryTimers.forEach((timer) => clearTimeout(timer));
+	requeryTimers = [];
+	clearInterval(requeryRepeat);
+	requeryRepeat = null;
+}
+function scheduleRequeries() {
+	stopRequeries();
+	const requery = () => {
+		Logger.log("Nouvelle recherche des équipements (mDNS)",LogType.DEBUG);
+		discovery.query();
+	};
+	requeryTimers = requeryDelays.map((delay) => setTimeout(requery, delay));
+	requeryTimers.push(setTimeout(() => {
+		requeryRepeat = setInterval(requery, requeryInterval);
+	}, requeryDelays[requeryDelays.length - 1]));
+}
+
 function discover() {	
 	// toujours repartir d'un mDNS neuf : deux équipements en erreur en même temps relancent chacun la découverte,
 	// sans cet arrêt les sockets et les écouteurs s'accumulaient
 	discovery.stop();
 	discovery.start();
+	scheduleRequeries();
 	
 	discovery.on('response', (mdns) => {
 		const type=mdns.txt.product_type;
