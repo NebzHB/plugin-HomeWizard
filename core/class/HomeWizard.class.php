@@ -298,16 +298,12 @@ class HomeWizard extends eqLogic {
 								break;
 								case 'active_tariff':
 								case 'tariff': // API v2
-									switch($value) {
-										case '1':
-											$txt=__("HP", __FILE__);
-										break;
-										case '2':
-											$txt=__("HC", __FILE__);
-										break;
-										default:
-											$txt=__("Inconnu", __FILE__).'('.$value.')';
-										break;
+									// le sens des tarifs 1 et 2 dépend du pays : voir tariffCountry()
+									$high = (self::tariffCountry($eqp)['country'] == 'NL') ? '2' : '1';
+									if ($value == '1' || $value == '2') {
+										$txt = ($value == $high) ? __("HP", __FILE__) : __("HC", __FILE__);
+									} else {
+										$txt=__("Inconnu", __FILE__).'('.$value.')';
 									}
 									$eqp->checkAndUpdateCmd(($key == 'tariff')?'tariff_txt':'active_tariff_txt',$txt);
 								break;
@@ -1231,6 +1227,34 @@ class HomeWizard extends eqLogic {
 		else return 'plugins/HomeWizard/plugin_info/HomeWizard_icon.png';
 	}
 	
+	/* Pays qui donne le sens des tarifs 1 et 2 envoyés par un compteur P1 : en Belgique 1 = HP (jour) et 2 = HC (nuit),
+	 * aux Pays-Bas c'est l'inverse (1 = dal, 2 = normaal). Dans l'ordre :
+	 * - le pays de la configuration de Jeedom (Configuration > Général > Coordonnées > Pays), s'il est reconnu ;
+	 * - un compteur qui envoie la moyenne du quart d'heure ou le pic du mois (tarif capacitaire) est belge ;
+	 * - sinon la Belgique.
+	 * Retourne country (BE ou NL), source (config, meter ou default) et stateCode (la valeur saisie dans Jeedom). */
+	public static function tariffCountry($_eqLogic = null) {
+		$stateCode = trim((string)config::byKey('info::stateCode', 'core', ''));
+		$country = self::normalizeCountry($stateCode);
+		if ($country != '') return ['country'=>$country, 'source'=>'config', 'stateCode'=>$stateCode];
+		if (is_object($_eqLogic)) {
+			foreach(['average_power_15m_w', 'monthly_power_peak_w', 'active_power_average_w', 'montly_power_peak_w'] as $logicalId) {
+				if (is_object($_eqLogic->getCmd('info', $logicalId))) return ['country'=>'BE', 'source'=>'meter', 'stateCode'=>$stateCode];
+			}
+		}
+		return ['country'=>'BE', 'source'=>'default', 'stateCode'=>$stateCode];
+	}
+
+	/* BE ou NL d'après le pays saisi librement dans Jeedom (code ou nom, en plusieurs langues), '' sinon */
+	public static function normalizeCountry($_value) {
+		$value = function_exists('mb_strtolower') ? mb_strtolower(trim((string)$_value), 'UTF-8') : strtolower(trim((string)$_value));
+		$value = strtr($value, ['é'=>'e', 'è'=>'e', 'ë'=>'e', 'í'=>'i', 'á'=>'a', 'ä'=>'a', '-'=>' ', '_'=>' ', '.'=>'']);
+		$value = preg_replace('/\s+/', ' ', $value);
+		if (in_array($value, ['be', 'bel', 'belgique', 'belgium', 'belgie', 'belgien', 'belgica', 'belgio'])) return 'BE';
+		if (in_array($value, ['nl', 'nld', 'nederland', 'pays bas', 'netherlands', 'the netherlands', 'holland', 'hollande', 'niederlande', 'paises bajos', 'paesi bassi', 'paises baixos'])) return 'NL';
+		return '';
+	}
+
 	/* Question posée avant une action à confirmer (configuration actionConfirm) */
 	public static function confirmMessage($_cmd) {
 		switch ($_cmd->getLogicalId()) {

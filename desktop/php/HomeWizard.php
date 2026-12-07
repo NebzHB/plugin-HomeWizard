@@ -172,6 +172,13 @@ $eqLogics = eqLogic::byType('HomeWizard');
 										{{Le support de la Plug-In Battery et le pilotage des batteries sont encore en beta : pas encore testés sur une vraie batterie. Vos retours sont les bienvenus.}}
 									</div>
 								</div>
+								<div class="form-group" id="div_hwTariffCountry" style="display:none;">
+									<label class="col-sm-3 control-label">{{Tarifs HP / HC}}</label>
+									<div class="col-sm-9">
+										<span class="label label-default" id="span_hwTariffCountry"></span>
+										<span id="span_hwTariffSource" style="margin-left:10px;"></span>
+									</div>
+								</div>
 								<div class="form-group">
 									<label class="col-sm-3 control-label">{{API utilisée}}</label>
 									<div class="col-sm-9">
