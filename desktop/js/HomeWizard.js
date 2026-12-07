@@ -65,6 +65,29 @@ function printEqLogic(_eqLogic) {
     var batteries = v2Only || (_eqLogic.cmd || []).some(function(cmd) { return cmd.logicalId == 'batteries_mode'; });
     $('#div_hwBatteryBeta').toggle(batteries);
     $('#bt_migrateEqLogic').toggle(supported && (conf.v2Available == 1 || v2Only) && (!isV2 || conf.tokenInvalid == 1));
+    // P1 : pays qui donne le sens des tarifs 1 et 2, et d'où il vient
+    $('#div_hwTariffCountry').hide();
+    if (conf.type == 'HWE-P1') {
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/HomeWizard/core/ajax/HomeWizard.ajax.php',
+            data: {action: 'tariffCountry', id: _eqLogic.id},
+            dataType: 'json',
+            global: false,
+            success: function(data) {
+                if (data.state != 'ok') return;
+                var r = data.result;
+                $('#span_hwTariffCountry').text((r.country == 'NL') ? "{{Pays-Bas : 1 = HC, 2 = HP}}" : "{{Belgique : 1 = HP, 2 = HC}}");
+                var source = "{{par défaut}}";
+                if (r.source == 'config') source = "{{d'après Configuration > Général > Coordonnées > Pays}} (" + r.stateCode + ")";
+                else if (r.source == 'meter') source = "{{d'après le compteur, qui envoie la moyenne du quart d'heure et le pic du mois (tarif capacitaire belge)}}";
+                else if (r.stateCode != '') source = "{{par défaut : le pays}} « " + r.stateCode + " » {{de Configuration > Général > Coordonnées n'est pas reconnu}}";
+                else source = "{{par défaut : indiquez votre pays dans Configuration > Général > Coordonnées > Pays}}";
+                $('#span_hwTariffSource').text(source);
+                $('#div_hwTariffCountry').show();
+            }
+        });
+    }
 }
 
 $('#bt_resetEqlogicSearch').on('click', function() {
