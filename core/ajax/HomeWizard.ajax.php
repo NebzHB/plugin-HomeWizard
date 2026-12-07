@@ -66,6 +66,8 @@ try {
 		}
 	} elseif (init('action') == 'migrationList') {
 		ajax::success(HomeWizard::migrationList());
+	} elseif (init('action') == 'tariffCountry') {
+		ajax::success(HomeWizard::tariffCountry(HomeWizard::byId(init('id'))));
 	} 
 	
 	
