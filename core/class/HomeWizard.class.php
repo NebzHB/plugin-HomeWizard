@@ -1233,13 +1233,9 @@ class HomeWizard extends eqLogic {
 		return true;
 	}
 
-	// Adresse de Jeedom pour le démon : 127.0.0.1 en http (le core garde l'adresse interne sous Docker).
-	// En https on garde l'adresse interne : le certificat ne serait pas valable pour 127.0.0.1
+	// Adresse de Jeedom pour le démon : 127.0.0.1 (le core garde l'adresse interne sous Docker)
 	private static function jeedomUrl() {
-		if (config::byKey('internalProtocol') == 'http://') {
-			return network::getNetworkAccess('internal', 'proto:127.0.0.1:port:comp');
-		}
-		return network::getNetworkAccess('internal');
+		return network::getNetworkAccess('internal', 'proto:127.0.0.1:port:comp');
 	}
 	
 	/* Test réseau, utilisé par cron5 pour trancher quand un équipement est silencieux */
