@@ -4,6 +4,7 @@ const HW = require('./utils/hwlib.js');
 const LogType = require('./utils/logger.js').logType;
 const Logger = require('./utils/logger.js').getInstance();
 const express = require('express');
+const crypto = require('crypto');
 const fs = require('fs');
 
 Logger.setLogLevel(LogType.DEBUG);
@@ -68,7 +69,7 @@ const jsend = require('./utils/jeedom.js')('HomeWizard',conf.urlJeedom,conf.apiK
 Logger.log("Démarrage démon HomeWizard...", LogType.INFO);
 for(const name in conf) {
 	if (hasOwnProperty.call(conf,name)) {
-		Logger.log(name+' = '+((typeof conf[name] == 'object')?JSON.stringify(conf[name]):conf[name]), LogType.DEBUG);
+		Logger.log(name+' = '+((name == 'apiKey')?'***':((typeof conf[name] == 'object')?JSON.stringify(conf[name]):conf[name])), LogType.DEBUG);
 	}
 }
 
@@ -95,6 +96,19 @@ function logSafe(obj) {
 
 /* Routing */
 const app = express();
+// toutes les routes demandent la clé API du plugin (passée au démon au lancement), envoyée par Jeedom en Bearer.
+// Le démon n'écoute que sur 127.0.0.1, la clé protège en plus des autres programmes de la machine. Comparée en temps constant
+const apiKeyBuffer = Buffer.from(conf.apiKey || '');
+let lastRefusedLog = 0;
+app.use(function(req, res, next) {
+	const received = Buffer.from((/^Bearer\s+(\S+)$/i.exec(req.get('Authorization') || '') || [])[1] || '');
+	if (apiKeyBuffer.length && received.length === apiKeyBuffer.length && crypto.timingSafeEqual(received, apiKeyBuffer)) { return next(); }
+	if (Date.now() - lastRefusedLog > 60 * 1000) { // au plus une ligne par minute
+		lastRefusedLog = Date.now();
+		Logger.log("Requête refusée (clé API absente ou invalide) : " + req.method + " " + req.path + " depuis " + req.ip, LogType.WARNING);
+	}
+	res.status(401).json({'result':'ko','msg':'Unauthorized'});
+});
 app.set("query parser", "extended");
 const myCommands = {};
 
@@ -504,8 +518,9 @@ function startStateInterval(index) {
 
 
 /** Listen **/
-const server = app.listen(conf.serverPort, () => {
-	Logger.log("Démon prêt et à l'écoute sur "+conf.serverPort+" !",LogType.INFO);
+// uniquement en local : seul Jeedom, sur la même machine, pilote le démon
+const server = app.listen(conf.serverPort, '127.0.0.1', () => {
+	Logger.log("Démon prêt et à l'écoute sur 127.0.0.1:"+conf.serverPort+" !",LogType.INFO);
 	Logger.log("Attente de la réception de la configuration...",LogType.INFO);
 	jsend({'eventType': 'daemonReady', 'result':true});
 });
