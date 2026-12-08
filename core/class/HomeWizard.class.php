@@ -518,7 +518,7 @@ class HomeWizard extends eqLogic {
 		cache::set('HomeWizard::daemonStart', time());
 		cache::set('HomeWizard::daemonStopping', 0);
 		$socketport = self::getFreePort();
-		$url  = network::getNetworkAccess('internal').'/core/api/jeeApi.php' ;
+		$url  = self::jeedomUrl().'/core/api/jeeApi.php' ;
 
 		$logLevel = log::convertLogLevel(log::getLogLevel('HomeWizard'));
 		$debugMsg='';
@@ -527,7 +527,7 @@ class HomeWizard extends eqLogic {
 		$deamonPath = realpath(dirname(__FILE__) . '/../../resources');
 		$cmd = 'nice -n 19 node '.$inspect.' ' . $deamonPath . '/HomeWizard.js ' . $url . ' ' . jeedom::getApiKey('HomeWizard') .' '. $socketport . ' ' . jeedom::getTmpFolder('HomeWizard').'/daemon.pid'. ' ' . $logLevel;
 
-		log::add('HomeWizard', 'debug', __("Lancement du démon", __FILE__).' '.'HomeWizard'.': '.$cmd);
+		log::add('HomeWizard', 'debug', __("Lancement du démon", __FILE__).' '.'HomeWizard'.': '.str_replace(jeedom::getApiKey('HomeWizard'), '***', $cmd));
 
 		$result = exec((($logLevel=='debug')?$debugMsg:'NODE_ENV=production ').'nohup ' . $cmd . ' >> ' . log::getPathToLog('HomeWizard'.'_deamon') . ' 2>&1 &');
 		if (strpos(strtolower($result), 'error') !== false || strpos(strtolower($result), 'traceback') !== false) {
@@ -558,8 +558,9 @@ class HomeWizard extends eqLogic {
 			log::add('HomeWizard', 'info', __("Arrêt du démon", __FILE__).' '.'HomeWizard');
 			cache::set('HomeWizard::daemonStopping', 1);
 			self::setAllOffline();
-			$url="http://" . config::byKey('internalAddr') . ":".config::byKey('socketport', 'HomeWizard')."/stop";
+			$url=self::daemonUrl()."stop";
 			$request_http = new com_http($url);
+			$request_http->setHeader(self::daemonHeaders());
 			$request_http->setNoReportError(true);
 			$request_http->exec(11,1);
 			for ($retry = 0; $retry < 5; $retry++) {
@@ -1161,11 +1162,12 @@ class HomeWizard extends eqLogic {
 	
 	public static function hwExecute($cmd,$params=[]) {
 		if($cmd) {
-			$url="http://" . config::byKey('internalAddr') . ":".config::byKey('socketport', 'HomeWizard')."/";
+			$url=self::daemonUrl();
 			$url.=$cmd.((count($params))?"?".http_build_query($params):'');
+			$json = '';
 			try {
-				//$json = file_get_contents($url);
 				$request_http = new com_http($url);
+				$request_http->setHeader(self::daemonHeaders());
 				$json=$request_http->exec(90,1);
 			} catch( Exception $e) {
 				log::add('HomeWizard','error',__("Problème de communication avec le démon à la demande", __FILE__).' '.$url. ' Exception : '.$e);
@@ -1174,7 +1176,9 @@ class HomeWizard extends eqLogic {
 			}
 			if($json === '') log::add('HomeWizard','debug',__("Le démon n'a rien répondu à la demande", __FILE__).': '.$url);
 			log::add('HomeWizard','debug',ucfirst($cmd).' '.__("brut",__FILE__).': '.$json);
-			return json_decode($json, true);
+			$decoded = json_decode($json, true);
+			self::daemonRefusedKey($decoded);
+			return $decoded;
 		}
 	}
 	
@@ -1185,11 +1189,13 @@ class HomeWizard extends eqLogic {
 				return false;
 			}
 			log::add('HomeWizard', 'debug', __("Configuration", __FILE__). ' ' . ucfirst($setting) . '...');
-			$url = "http://" . config::byKey('internalAddr') . ":" . config::byKey('socketport', 'HomeWizard') . "/";
+			$url = self::daemonUrl();
 			$url .= 'config?setting=' . $setting . ((count($params)) ? "&" . http_build_query($params) : '');
+			$result = '';
+			$json = null;
 			try {
-				//$json = file_get_contents($url);
 				$request_http = new com_http($url);
+				$request_http->setHeader(self::daemonHeaders());
 				$result = $request_http->exec(60, 1);
 				$json = json_decode($result, true);
 			} catch(Exception $e) {
@@ -1200,12 +1206,40 @@ class HomeWizard extends eqLogic {
 			if ($json === null) {
 				log::add('HomeWizard', 'debug', __("Le démon n'a rien répondu à la demande", __FILE__).' :'. preg_replace('/token%5D=[^&]*/', 'token%5D=***', $url));
 			}
-			if ($json['result'] != 'ok') {
-				log::add('HomeWizard', 'debug', __("Erreur du démon", __FILE__) .': '. $json['msg']);
+			if (!self::daemonRefusedKey($json) && ($json['result'] ?? '') != 'ok') {
+				log::add('HomeWizard', 'debug', __("Erreur du démon", __FILE__) .': '. ($json['msg'] ?? ''));
 			}
 			log::add('HomeWizard', 'debug', ucfirst($setting) . ' '. __("brut", __FILE__) . ': ' . $result);
-			return $json['value'];
+			return $json['value'] ?? null;
 		}
+	}
+
+	// Le démon n'écoute que sur 127.0.0.1 : Jeedom et lui tournent sur la même machine (ou le même conteneur Docker)
+	private static function daemonUrl() {
+		return 'http://127.0.0.1:' . config::byKey('socketport', 'HomeWizard') . '/';
+	}
+
+	// En-têtes des requêtes vers le démon : il refuse toute requête sans la clé API du plugin, envoyée en Bearer
+	// (dans un en-tête et pas dans l'URL, pour qu'elle n'apparaisse pas dans les logs)
+	private static function daemonHeaders($headers = []) {
+		return array_merge(['Connection: close', 'Authorization: Bearer ' . jeedom::getApiKey('HomeWizard')], $headers);
+	}
+
+	// Le démon garde la clé API reçue à son lancement : si elle a été régénérée depuis dans Jeedom (Réglages > Système >
+	// Configuration > API), il refuse toutes les demandes (401) jusqu'à son redémarrage. Message clair plutôt que « Unauthorized »
+	private static function daemonRefusedKey($json) {
+		if (!is_array($json) || ($json['msg'] ?? '') != 'Unauthorized') return false;
+		log::add('HomeWizard', 'warning', __("Le démon refuse la clé API : redémarrez-le (clé API du plugin régénérée depuis son lancement ?)", __FILE__));
+		return true;
+	}
+
+	// Adresse de Jeedom pour le démon : 127.0.0.1 en http (le core garde l'adresse interne sous Docker).
+	// En https on garde l'adresse interne : le certificat ne serait pas valable pour 127.0.0.1
+	private static function jeedomUrl() {
+		if (config::byKey('internalProtocol') == 'http://') {
+			return network::getNetworkAccess('internal', 'proto:127.0.0.1:port:comp');
+		}
+		return network::getNetworkAccess('internal');
 	}
 	
 	/* Test réseau, utilisé par cron5 pour trancher quand un équipement est silencieux */
