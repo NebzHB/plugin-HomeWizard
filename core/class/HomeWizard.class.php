@@ -525,7 +525,7 @@ class HomeWizard extends eqLogic {
 		$inspect=' --inspect=0.0.0.0:9229 ';
 		$inspect='';
 		$deamonPath = realpath(dirname(__FILE__) . '/../../resources');
-		$cmd = 'nice -n 19 node '.$inspect.' ' . $deamonPath . '/HomeWizard.js ' . $url . ' ' . jeedom::getApiKey('HomeWizard') .' '. $socketport . ' ' . jeedom::getTmpFolder('HomeWizard').'/daemon.pid'. ' ' . $logLevel;
+		$cmd = 'nice -n 10 node '.$inspect.' ' . $deamonPath . '/HomeWizard.js ' . $url . ' ' . jeedom::getApiKey('HomeWizard') .' '. $socketport . ' ' . jeedom::getTmpFolder('HomeWizard').'/daemon.pid'. ' ' . $logLevel;
 
 		log::add('HomeWizard', 'debug', __("Lancement du démon", __FILE__).' '.'HomeWizard'.': '.str_replace(jeedom::getApiKey('HomeWizard'), '***', $cmd));
 
