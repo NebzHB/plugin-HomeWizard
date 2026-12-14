@@ -483,6 +483,7 @@ function startStateInterval(index) {
 	if(!intervals[index]) {
 		delete lastState[index];
 		let pending = false;
+		let failing = false;
 		const timer = setInterval(async () => {
 			// une réponse peut prendre jusqu'au délai d'attente (5s) : pas de nouvelle requête tant que la précédente n'est pas revenue
 			if(pending || !conn[index]) {return;}
@@ -490,6 +491,10 @@ function startStateInterval(index) {
 			try {
 				const state = await conn[index].getState();
 				if(!conn[index] || !conn[index].mdns) {return;}
+				if(failing) {
+					failing = false;
+					Logger.log(index+' (getState) : Répond de nouveau',LogType.INFO);
+				}
 				const json = JSON.stringify(state);
 				if(lastState[index] && lastState[index].json === json && Date.now() - lastState[index].sent < stateResendDelay) {
 					lastSeen[index] = Date.now();
@@ -499,15 +504,13 @@ function startStateInterval(index) {
 				lastState[index] = {json: json, sent: Date.now()};
 				eventReceived(index,state);
 			} catch(error) {
-				clearInterval(timer);
-				if(intervals[index] !== timer) {return;} // relevé déjà relancé par une reconnexion
-				delete intervals[index];
+				// le relevé continue : l'arrêter laissait l'état (verrou, marche) figé jusqu'au redémarrage du démon, car une nouvelle
+				// annonce mDNS d'un équipement déjà connecté ne le relance pas. Si l'équipement disparait vraiment, c'est le relevé
+				// des mesures (getData) qui supprime la connexion, et ce relevé avec. Une seule erreur loggée par coupure
 				delete lastState[index];
-				if(error.toString().includes("TimeoutError")) {
-					Logger.log(index+' (getState) : Ne réponds plus sur le réseau ('+error+')',LogType.ERROR);
-				} else {
-					Logger.log(index+' (getState) : '+error,LogType.ERROR);
-				}
+				const msg = (error.toString().includes("TimeoutError"))?'Ne réponds plus sur le réseau ('+error+')':String(error);
+				Logger.log(index+' (getState) : '+msg,(failing)?LogType.DEBUG:LogType.ERROR);
+				failing = true;
 			} finally {
 				pending = false;
 			}
